@@ -1,8 +1,8 @@
 # Dicionário de dados
 
-> **Aprovado pelo Mateus em 16/12/2026.** Os nomes em português são aplicados na camada de staging (`sql/01_staging.sql`); o CSV original não muda.
+> Os nomes em português são aplicados na camada de staging (`sql/01_staging.sql`); o CSV original não muda.
 
-| Coluna original (CSV) | Nome no projeto | Tipo | Valores na base | Tratamento previsto |
+| Coluna original (CSV) | Nome no projeto | Tipo | Valores na base | Tratamento |
 |---|---|---|---|---|
 | `student_id` | `id_aluno` | texto | S1000 a S1999, sem repetição | chave; teste de unicidade |
 | `age` | `idade` | inteiro | 17 a 24 | — |
@@ -14,7 +14,7 @@
 | `attendance_percentage` | `frequencia_pct` | decimal | 56 a 100 | teste 0–100 |
 | `sleep_hours` | `horas_sono` | decimal | 3,2 a 10 | — |
 | `diet_quality` | `qualidade_dieta` | texto ordenado | Poor, Fair, Good | Ruim, Regular, Boa (com ordem) |
-| `exercise_frequency` | `frequencia_exercicio` | inteiro | 0 a 6 | unidade não informada no enunciado (provavelmente vezes por semana); citar como suposição |
+| `exercise_frequency` | `frequencia_exercicio` | inteiro | 0 a 6 | unidade não informada; supomos vezes por semana |
 | `parental_education_level` | `escolaridade_pais` | texto | High School, Bachelor, Master, None | Ensino médio, Graduação, Mestrado, **Não informado** (os 91 "None" viram categoria própria) |
 | `internet_quality` | `qualidade_internet` | texto ordenado | Poor, Average, Good | Ruim, Média, Boa (com ordem) |
 | `mental_health_rating` | `saude_mental_nota` | inteiro | 1 a 10 | teste 1–10 |

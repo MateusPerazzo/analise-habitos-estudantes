@@ -6,7 +6,7 @@ Para decidir quem chamar para as **150 vagas de tutoria**, recomendamos começar
 
 A nota real de cada aluno serve só para avaliar a escolha. No histórico, 280 dos 1.000 alunos ficaram abaixo de 60. Se a nota já for conhecida, ordene pela própria nota, da menor para a maior.
 
-Em **200 divisões** da turma, com 30 vagas em cada grupo de teste, a nota estimada alcançou em média **29,7 alunos em risco**. Ordenar pelo menor tempo de estudo alcançou **27,0** e convidar quem estuda menos de 2 h por dia alcançou **24,5**. A base parece sintética, então vale validar a recomendação em uma turma real.
+Em **200 divisões** da turma, com 30 vagas em cada grupo de teste, a nota estimada alcançou em média **29,7 alunos em risco**. Ordenar pelo menor tempo de estudo alcançou **27,0** e convidar quem estuda menos de 2 h por dia alcançou **24,5**. [A base parece sintética](#limitações), então vale validar a recomendação em uma turma real.
 
 - **Estudo.** Foi o hábito mais associado à nota, com correlação de **0,83**.
 - **Saúde mental.** Entre quem estuda de 3 a menos de 4 h por dia, o grupo com saúde mental alta teve média **13,39 pontos** maior que o de saúde mental baixa.
@@ -27,15 +27,14 @@ Comece pelas [respostas neste README](#respostas-ao-enunciado), confira os cálc
 - [app/](app/) contém o simulador de tutoria e a estimativa de nota.
 - [.streamlit/](.streamlit/) configura a aparência e o funcionamento do app.
 - [tests/](tests/) verifica os dados, os cálculos e as telas.
-- [docs/](docs/) contém o [plano](docs/PLANO.md), as [decisões](docs/DECISOES.md) e o [dicionário de dados](docs/dicionario-de-dados.md).
+- [docs/](docs/) contém as [decisões e seus motivos](docs/DECISOES.md) e o [dicionário de dados](docs/dicionario-de-dados.md).
 - [docs/imagens/](docs/imagens/) guarda as capturas das telas e dos gráficos.
-- [docs/processo/](docs/processo/) reúne o planejamento e registro do trabalho com IA.
 
 ## Como pensamos
 
 - **Tutoria.** A coordenação decide quem chamar antes da prova, por isso usamos os hábitos do início do período para estimar o risco e a nota real de cada aluno apenas para avaliar a seleção.
-- **Risco.** Usamos nota abaixo de 60 como hipótese para contar quantos alunos em risco cada estratégia alcança.
-- **Vagas.** Simulamos 150 vagas (15% da turma) para comparar as três listas com o mesmo limite de atendimento.
+- **Risco.** Usamos o corte de 60 pontos como ponto de partida. A [tabela de sensibilidade](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#Sensibilidade-ao-corte-e-%C3%A0s-vagas) também mostra os resultados com cortes de 50 e 70.
+- **Vagas.** O ponto de partida foi 150 vagas (15% da turma). Na [mesma tabela](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#Sensibilidade-ao-corte-e-%C3%A0s-vagas), comparamos vagas para 10%, 15% e 20% dos alunos de teste.
 - **Três formas de escolha.** A regra de 2 h é fácil de explicar e a ordem por horas de estudo permite medir quanto a previsão acrescenta quando as duas listas preenchem todas as vagas.
 - **Dados.** Como há uma linha por aluno, as camadas de preparação (*staging*), análise e qualidade em SQL bastam para compartilhar os dados sem as tabelas extras de um modelo estrela.
 
@@ -52,7 +51,7 @@ A coordenação pode ajustar o corte e o número de vagas no app.
 | 5. Visualização | O app é o painel interativo (dashboard) para explorar as notas e simular escolhas. O notebook traz o mapa de correlações, o gráfico de estudo e nota e a comparação de 3 faixas de entretenimento. | [App](#aplicação-prática), [2. Mapa e dispersão](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#2.-Qual-h%C3%A1bito-tem-a-rela%C3%A7%C3%A3o-mais-forte-com-a-nota?) e [4. Gráfico de caixas](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#4.-Como-as-notas-variam-com-o-entretenimento?) |
 | Quais hábitos mais afetam as notas? | Estudo (0,83) e saúde mental (0,32) têm as maiores associações positivas. O entretenimento apresenta a maior associação negativa (−0,24). | [9. Conclusões e recomendações](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#9.-Conclus%C3%B5es-e-recomenda%C3%A7%C3%B5es) |
 | Que recomendações práticas surgem dos dados? | Priorize as menores notas estimadas ou, para usar só o tempo de estudo, chame quem estuda menos, com ou sem o limite de 2 h. Na tutoria, converse sobre bem-estar (13,39 pontos de diferença por saúde mental na mesma faixa de estudo) e sobre como dividir o tempo entre estudo e lazer (12,73 pontos entre as faixas extremas de entretenimento). | [5. Escolha dos alunos](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#5.-Quem-atender-com-150-vagas?) e [9. Recomendações](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#9.-Conclus%C3%B5es-e-recomenda%C3%A7%C3%B5es) |
-| Há diferenças entre grupos (ex.: gênero, saúde mental, etc.)? | Por gênero, as médias variam pouco, de 69,37 a 70,65. Por saúde mental, a média do grupo com avaliação alta supera a do grupo com avaliação baixa em 12,98 pontos. | [6. Diferenças entre grupos](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#6.-H%C3%A1-diferen%C3%A7as-entre-grupos?) e [3. Saúde mental](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#3.-A-diferen%C3%A7a-por-sa%C3%BAde-mental-aparece-na-mesma-faixa-de-estudo?) |
+| Há diferenças entre grupos (ex.: gênero, saúde mental, etc.)? | Por gênero, as médias variam de 69,37 a 70,65, sem evidência de diferença (p = 0,87). Em saúde mental, a média do grupo com avaliação alta supera a do grupo com avaliação baixa em 12,98 pontos (p < 0,001). | [6. Diferenças entre grupos](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#6.-H%C3%A1-diferen%C3%A7as-entre-grupos?) e [3. Saúde mental](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#3.-A-diferen%C3%A7a-por-sa%C3%BAde-mental-aparece-na-mesma-faixa-de-estudo?) |
 
 ## Três resultados da análise
 
@@ -122,7 +121,7 @@ Repetimos o teste com sementes de 0 a 199 para variar quem ficou em cada grupo. 
 | Menos horas de estudo primeiro | 27,0 | 19 | 30 |
 | Menores notas estimadas | 29,7 | 27 | 30 |
 
-A nota estimada alcançou mais alunos em risco, em média, mesmo em comparação com a outra opção que preenche todas as vagas. **A base parece sintética** e as divisões reutilizam os mesmos alunos. O ganho pode ser menor em outra turma.
+A nota estimada teve o maior alcance médio nos **9 cenários**. Com corte de 70 e 10% de vagas, quase empatou com a ordem por horas de estudo (20,00 contra 19,96 alunos em risco).
 
 A coordenação pode baixar a lista em CSV, um arquivo que abre em planilhas. Nas duas opções por tempo de estudo, a nota estimada aparece só como informação. A lista indica risco. É preciso conversar com o aluno para entender o motivo.
 
@@ -205,7 +204,9 @@ A base contém uma linha por aluno, sem histórico de provas. Um modelo estrela 
 
 ## Método estatístico
 
-Pearson mede a intensidade e a direção de uma relação linear. Spearman compara a posição dos alunos quando ordenados por cada variável. O estudo também teve a maior correlação com a nota por esse método (0,81). Para categorias como gênero, comparamos as médias dos grupos.
+Pearson mede a intensidade e a direção de uma relação linear. Spearman compara a posição dos alunos quando ordenados por cada variável. O estudo também teve a maior correlação com a nota por esse método (0,81).
+
+Para comparar duas médias, usamos o teste t de Welch. Para três ou mais grupos, usamos a análise de variância de um fator (ANOVA). Se as médias reais fossem iguais, o valor-p seria a probabilidade de observar por acaso uma diferença desse tamanho ou maior. Consideramos p abaixo de 0,05 como evidência de diferença em cada comparação exploratória.
 
 A média de quem estuda de 3 a menos de 4 h superou em **9,75 pontos** a de quem estuda de 2 a menos de 3 h. Para estimar a incerteza, repetimos 10.000 sorteios dentro de cada grupo, permitindo que o mesmo aluno aparecesse mais de uma vez por sorteio. Esse método, chamado *bootstrap*, produziu um intervalo de confiança de 95% de **7,90 a 11,59 pontos** para a diferença.
 
@@ -276,6 +277,8 @@ Para abrir o app: python -m streamlit run app/app.py
 ```
 
 ## Limitações
+
+A maior correlação entre hábitos, em valor absoluto, foi **0,04** (redes sociais e presença nas aulas), excluídas as correlações do entretenimento com seus componentes. Mesmo assim, a regressão explicou cerca de 90% da variação das notas no teste (**R² de 0,90**). Houve **48 notas no teto de 100**. Antes do corte, 2 das 200 estimativas do teste e 37 das 1.000 da validação cruzada ultrapassaram 100. São indícios de origem sintética, sem confirmação. A análise mostra o método, mas os números podem ser bem diferentes em uma turma real.
 
 A base é observacional, por isso as associações não demonstram causa e efeito. A coleta antes da prova é uma hipótese da simulação. O arquivo não registra datas de coleta. O teto de 100 pode esconder diferenças entre os melhores resultados. A base não acompanha os alunos ao longo do tempo, então não permite avaliar se a tutoria melhorou as notas.
 

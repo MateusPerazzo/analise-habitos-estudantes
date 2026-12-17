@@ -1,7 +1,9 @@
 from dataclasses import dataclass
+from itertools import combinations
 
 import numpy as np
 import pandas as pd
+from scipy.stats import f_oneway, ttest_ind
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, r2_score
 from sklearn.model_selection import KFold, cross_val_predict, train_test_split
@@ -169,6 +171,30 @@ def medias_por_grupo(
     return resumo.rename_axis("grupo").reset_index()
 
 
+def significancia_por_grupo(df: pd.DataFrame) -> pd.DataFrame:
+    """Compara médias de nota. Para saúde mental, compara só os extremos."""
+    linhas = []
+    for coluna in (
+        "genero", "qualidade_dieta", "qualidade_internet", "escolaridade_pais",
+        "trabalha_meio_periodo", "participa_extracurricular", "faixa_saude_mental",
+        "faixa_sono",
+    ):
+        grupos = df.groupby(coluna, observed=True)["nota_prova"]
+        if coluna == "faixa_saude_mental":
+            baixa, _, alta = ORDEM_FAIXAS[coluna]
+            amostras = [grupos.get_group(baixa), grupos.get_group(alta)]
+        else:
+            amostras = [notas for _, notas in grupos]
+        if len(amostras) == 2:
+            metodo = "t de Welch"
+            resultado = ttest_ind(*amostras, equal_var=False)
+        else:
+            metodo = "ANOVA"
+            resultado = f_oneway(*amostras)
+        linhas.append((coluna, metodo, resultado.pvalue))
+    return pd.DataFrame(linhas, columns=["variavel", "metodo", "valor_p"])
+
+
 @dataclass
 class ModeloNota:
     modelo: LinearRegression
@@ -214,13 +240,39 @@ def estimar_nota(modelo: ModeloNota, habitos: dict[str, float]) -> float:
     return float(np.clip(estimar_nota_bruta(modelo, habitos), 0, 100))
 
 
-def estimativas_cruzadas(df: pd.DataFrame, semente: int = 42) -> pd.Series:
+def _estimativas_cruzadas_brutas(df: pd.DataFrame, semente: int) -> pd.Series:
     """Estima cada nota usando apenas os alunos das outras quatro partes."""
     partes = KFold(n_splits=N_PARTES, shuffle=True, random_state=semente)
     previsoes = cross_val_predict(
         LinearRegression(), df[VARIAVEIS_MODELO], df["nota_prova"], cv=partes
     )
-    return pd.Series(previsoes, index=df.index).clip(0, 100)
+    return pd.Series(previsoes, index=df.index)
+
+
+def estimativas_cruzadas(df: pd.DataFrame, semente: int = 42) -> pd.Series:
+    return _estimativas_cruzadas_brutas(df, semente).clip(0, 100)
+
+
+def indicios_da_base(df: pd.DataFrame, semente: int = 42) -> dict:
+    """Descreve os hábitos e o teto da prova sem inferir a origem dos dados."""
+    habitos = [coluna for coluna in VARIAVEIS_CORRELACAO if coluna != "idade"]
+    correlacoes = df[habitos].corr().abs()
+    pares = (
+        (a, b) for a, b in combinations(habitos, 2)
+        if not ("horas_entretenimento" in (a, b)
+                and {a, b} & {"horas_redes_sociais", "horas_netflix"})
+    )
+    par = max(pares, key=lambda dupla: correlacoes.at[dupla])
+    modelo, _, teste = _treinar_e_separar_teste(df, semente)
+    turma = _estimativas_cruzadas_brutas(df, semente)
+    return {
+        "par": par,
+        "maior_correlacao": correlacoes.at[par],
+        "r2_teste": modelo.r2,
+        "notas_no_teto": int(df.nota_prova.eq(100).sum()),
+        "acima_teste": int(teste.gt(100).sum()),
+        "acima_turma": int(turma.gt(100).sum()),
+    }
 
 
 def _notas_priorizacao(
@@ -353,6 +405,27 @@ def comparar_divisoes(df: pd.DataFrame, n_divisoes: int = 200) -> pd.DataFrame:
         .agg(media="mean", minimo="min", maximo="max")
         .reset_index()
     )
+
+
+def sensibilidade_priorizacoes(df: pd.DataFrame, n_divisoes: int = 200) -> pd.DataFrame:
+    """Reutiliza o treino e a ordem de cada lista nos nove cenários de cada divisão."""
+    linhas = []
+    for semente in range(n_divisoes):
+        _, teste, previsoes = _treinar_e_separar_teste(df, semente)
+        estudo = _ordem_estudo(teste, None)
+        regra = estudo[teste.horas_estudo_dia.iloc[estudo].to_numpy() < 2]
+        estimativa = _ordem_estimativas(teste, previsoes.clip(0, 100), None)
+        notas = teste.nota_prova.to_numpy()
+        for corte in (50, 60, 70):
+            risco = notas < corte
+            for percentual in (10, 15, 20):
+                vagas = len(teste) * percentual // 100
+                alcances = [risco[ordem[:vagas]].sum() for ordem in (regra, estudo, estimativa)]
+                linhas.append((corte, percentual, *alcances))
+    resultados = pd.DataFrame(
+        linhas, columns=["corte", "vagas_pct", "regra", "estudo", "estimativa"]
+    )
+    return resultados.groupby(["corte", "vagas_pct"], as_index=False).mean()
 
 
 def intervalo_diferenca_medias(
