@@ -227,7 +227,13 @@ Com o ambiente ainda ativo, execute `python -m jupyter notebook notebooks/analis
 
 ## Para quem for rodar com IA
 
-Execute apenas o início correspondente ao sistema e continue na parte comum. Pare se algum comando falhar.
+**Para entender o projeto**, leia nesta ordem:
+1. as seções "Conclusões em 1 minuto" e "Respostas ao enunciado", no começo deste README;
+2. o notebook `notebooks/analise.ipynb`, que mostra cada número com o código que o gera;
+3. `sql/` (preparação, análise e qualidade dos dados) e `src/metricas.py` (cálculos e modelo);
+4. `app/app.py` (o app) e `tests/` (o que cada parte deve garantir).
+
+**Para rodar**, execute apenas o início correspondente ao sistema e continue na parte comum. Pare se algum comando falhar.
 
 ```text
 # Windows (PowerShell)
@@ -243,9 +249,6 @@ source .venv/bin/activate
 # Parte comum aos dois sistemas
 pip install -r requirements.txt
 python rodar_tudo.py
-python -m streamlit run app/app.py
-# Após encerrar o app com Ctrl+C
-python -m jupyter notebook notebooks/analise.ipynb
 ```
 
 Confira o resumo de `python rodar_tudo.py` antes de abrir o app.
@@ -258,6 +261,20 @@ Testes automáticos: <quantidade de testes aprovados> passed
 Notebook executado: notebooks/analise.ipynb
 Para abrir o app: python -m streamlit run app/app.py
 ```
+
+Para subir o app e o notebook sem janela (útil numa execução automática), rode cada comando em segundo plano. Os dois ficam ativos até serem encerrados:
+
+```text
+python -m streamlit run app/app.py --server.headless true --server.port 8501
+python -m jupyter notebook notebooks/analise.ipynb --no-browser --port 8888
+```
+
+O app está no ar quando `http://localhost:8501/_stcore/health` responde `ok`.
+
+Observações:
+- Se o PowerShell bloquear o `Activate.ps1`, rode `Set-ExecutionPolicy -Scope Process Bypass` antes, ou use `.\.venv\Scripts\python.exe` no lugar de `python`.
+- O `rodar_tudo.py` executa o notebook e grava o resultado nele. Por isso o Git mostra `notebooks/analise.ipynb` como modificado. Só mudam horários e códigos internos dos gráficos; os números são os mesmos.
+- Avisos do Jupyter no terminal, como `RuntimeWarning` ou "Kernel is running over TCP without encryption", são normais e não indicam erro.
 
 ## Limitações
 
