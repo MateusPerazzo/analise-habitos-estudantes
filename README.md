@@ -1,6 +1,8 @@
 # Hábitos e desempenho de estudantes
 
-## Resumo em 1 minuto
+Case técnico de Analytics Engineer (estágio) da Klubi. Analisamos os hábitos e as notas de 1.000 estudantes e construímos um app para a coordenação decidir quem chamar primeiro para a tutoria.
+
+## Conclusões em 1 minuto
 
 Para decidir quem chamar para as **150 vagas de tutoria**, recomendamos começar pelas menores notas estimadas e conversar com cada aluno. Na simulação, a escola coleta os hábitos no início do período, antes da prova, para prever quem tende a tirar menos de 60 na próxima avaliação.
 
@@ -16,19 +18,18 @@ Essas associações não provam que os hábitos causaram as diferenças de nota.
 
 [Ver a análise no nbviewer](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb) · [Ver o app em três telas](#aplicação-prática) · [Como rodar](#como-rodar)
 
-## Mapa do repositório
+## Respostas ao enunciado
 
-Comece pelas [respostas neste README](#respostas-ao-enunciado), confira os cálculos no [notebook](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb) e experimente as três formas de escolher alunos no [app](#aplicação-prática).
-
-- [data/raw/](data/raw/) contém o CSV original.
-- [sql/](sql/) prepara os dados, cria as variáveis e verifica a qualidade.
-- [src/](src/) reúne os cálculos e gráficos usados pelo notebook e pelo app.
-- [notebooks/](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb) apresenta a análise com tabelas e gráficos interativos.
-- [app/](app/) contém o simulador de tutoria e a estimativa de nota.
-- [.streamlit/](.streamlit/) configura a aparência e o funcionamento do app.
-- [tests/](tests/) verifica os dados, os cálculos e as telas.
-- [docs/](docs/) contém as [decisões e seus motivos](docs/DECISOES.md) e o [dicionário de dados](docs/dicionario-de-dados.md).
-- [docs/imagens/](docs/imagens/) guarda as capturas das telas e dos gráficos.
+| Tarefa ou pergunta | Resposta | Onde conferir |
+|---|---|---|
+| 1. Exploração | São 1.000 alunos e 16 colunas (um código, 9 numéricas e 6 categorias; o tipo de cada uma está no [dicionário de dados](docs/dicionario-de-dados.md)). A nota média foi 69,6 e 280 ficaram abaixo de 60. Há 91 registros ambíguos de escolaridade dos pais. Os 13 testes de qualidade passaram. | [Os dados e como tratamos](#os-dados-e-como-tratamos), [1. Diagnóstico da base](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#1.-Diagn%C3%B3stico-da-base) e [testes em SQL](sql/03_qualidade.sql) |
+| 2. Engenharia de dados | Preservamos os 91 registros com `None` em uma categoria própria. Criamos 6 variáveis para medir o entretenimento e comparar grupos. | [Para que servem as variáveis](#para-que-servem-as-6-variáveis-derivadas), [tratamento](sql/01_staging.sql) e [variáveis derivadas](sql/02_analitico.sql) |
+| 3. Análise estatística | Pelo método de Pearson, o estudo teve a maior correlação positiva com a nota (0,83) e o entretenimento, a maior negativa (−0,24). Redes sociais e Netflix tiveram −0,17 cada. | [2. Correlações com a nota](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#2.-Qual-h%C3%A1bito-tem-a-rela%C3%A7%C3%A3o-mais-forte-com-a-nota?) |
+| 4. Aplicação prática | A coordenação de uma escola ou faculdade usa o app para decidir quem chamar primeiro para a tutoria com vagas limitadas. Com 150 vagas, a regra de 2 h alcançou 125 dos 280 alunos em risco, a ordem por estudo alcançou 138 e a nota estimada alcançou 150. | [Aplicação prática](#aplicação-prática) |
+| 5. Visualização | O app é o painel interativo (dashboard) para explorar as notas e simular escolhas. O notebook traz o mapa de correlações, o gráfico de estudo e nota e a comparação de 3 faixas de entretenimento. | [App](#aplicação-prática), [2. Mapa e dispersão](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#2.-Qual-h%C3%A1bito-tem-a-rela%C3%A7%C3%A3o-mais-forte-com-a-nota?) e [4. Gráfico de caixas](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#4.-Como-as-notas-variam-com-o-entretenimento?) |
+| Quais hábitos mais afetam as notas? | Estudo (0,83) e saúde mental (0,32) têm as maiores associações positivas. O entretenimento apresenta a maior associação negativa (−0,24). | [9. Conclusões e recomendações](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#9.-Conclus%C3%B5es-e-recomenda%C3%A7%C3%B5es) |
+| Que recomendações práticas surgem dos dados? | Priorize as menores notas estimadas ou, para usar só o tempo de estudo, chame quem estuda menos, com ou sem o limite de 2 h. Na tutoria, converse sobre bem-estar (13,39 pontos de diferença por saúde mental na mesma faixa de estudo) e sobre como dividir o tempo entre estudo e lazer (12,73 pontos entre as faixas extremas de entretenimento). | [5. Escolha dos alunos](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#5.-Quem-atender-com-150-vagas?) e [9. Recomendações](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#9.-Conclus%C3%B5es-e-recomenda%C3%A7%C3%B5es) |
+| Há diferenças entre grupos (ex.: gênero, saúde mental, etc.)? | Por gênero, as médias variam de 69,37 a 70,65, sem evidência de diferença (p = 0,87). Em saúde mental, a média do grupo com avaliação alta supera a do grupo com avaliação baixa em 12,98 pontos (p < 0,001). | [6. Diferenças entre grupos](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#6.-H%C3%A1-diferen%C3%A7as-entre-grupos?) e [3. Saúde mental](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#3.-A-diferen%C3%A7a-por-sa%C3%BAde-mental-aparece-na-mesma-faixa-de-estudo?) |
 
 ## Como pensamos
 
@@ -40,18 +41,19 @@ Comece pelas [respostas neste README](#respostas-ao-enunciado), confira os cálc
 
 A coordenação pode ajustar o corte e o número de vagas no app.
 
-## Respostas ao enunciado
+## Mapa do repositório
 
-| Tarefa ou pergunta | Resposta | Onde conferir |
-|---|---|---|
-| 1. Exploração | São 1.000 alunos e 16 colunas (um código, 9 numéricas e 6 categorias). A nota média foi 69,6 e 280 ficaram abaixo de 60. Há 91 registros ambíguos de escolaridade dos pais. Os 13 testes de qualidade passaram. | [Os dados e como tratamos](#os-dados-e-como-tratamos), [1. Diagnóstico da base](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#1.-Diagn%C3%B3stico-da-base) e [testes em SQL](sql/03_qualidade.sql) |
-| 2. Engenharia de dados | Preservamos os 91 registros com `None` em uma categoria própria. Criamos 6 variáveis para medir o entretenimento e comparar grupos. | [Para que servem as variáveis](#para-que-servem-as-6-variáveis-derivadas), [tratamento](sql/01_staging.sql) e [variáveis derivadas](sql/02_analitico.sql) |
-| 3. Análise estatística | Pelo método de Pearson, o estudo teve a maior correlação positiva com a nota (0,83) e o entretenimento, a maior negativa (−0,24). Redes sociais e Netflix tiveram −0,17 cada. | [2. Correlações com a nota](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#2.-Qual-h%C3%A1bito-tem-a-rela%C3%A7%C3%A3o-mais-forte-com-a-nota?) |
-| 4. Aplicação prática | A coordenação de uma escola ou faculdade usa o app para decidir quem chamar primeiro para a tutoria com vagas limitadas. Com 150 vagas, a regra de 2 h alcançou 125 dos 280 alunos em risco, a ordem por estudo alcançou 138 e a nota estimada alcançou 150. | [Aplicação prática](#aplicação-prática) |
-| 5. Visualização | O app é o painel interativo (dashboard) para explorar as notas e simular escolhas. O notebook traz o mapa de correlações, o gráfico de estudo e nota e a comparação de 3 faixas de entretenimento. | [App](#aplicação-prática), [2. Mapa e dispersão](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#2.-Qual-h%C3%A1bito-tem-a-rela%C3%A7%C3%A3o-mais-forte-com-a-nota?) e [4. Gráfico de caixas](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#4.-Como-as-notas-variam-com-o-entretenimento?) |
-| Quais hábitos mais afetam as notas? | Estudo (0,83) e saúde mental (0,32) têm as maiores associações positivas. O entretenimento apresenta a maior associação negativa (−0,24). | [9. Conclusões e recomendações](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#9.-Conclus%C3%B5es-e-recomenda%C3%A7%C3%B5es) |
-| Que recomendações práticas surgem dos dados? | Priorize as menores notas estimadas ou, para usar só o tempo de estudo, chame quem estuda menos, com ou sem o limite de 2 h. Na tutoria, converse sobre bem-estar (13,39 pontos de diferença por saúde mental na mesma faixa de estudo) e sobre como dividir o tempo entre estudo e lazer (12,73 pontos entre as faixas extremas de entretenimento). | [5. Escolha dos alunos](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#5.-Quem-atender-com-150-vagas?) e [9. Recomendações](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#9.-Conclus%C3%B5es-e-recomenda%C3%A7%C3%B5es) |
-| Há diferenças entre grupos (ex.: gênero, saúde mental, etc.)? | Por gênero, as médias variam de 69,37 a 70,65, sem evidência de diferença (p = 0,87). Em saúde mental, a média do grupo com avaliação alta supera a do grupo com avaliação baixa em 12,98 pontos (p < 0,001). | [6. Diferenças entre grupos](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#6.-H%C3%A1-diferen%C3%A7as-entre-grupos?) e [3. Saúde mental](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#3.-A-diferen%C3%A7a-por-sa%C3%BAde-mental-aparece-na-mesma-faixa-de-estudo?) |
+Depois das [respostas](#respostas-ao-enunciado), confira os cálculos no [notebook](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb) e experimente as três formas de escolher alunos no [app](#aplicação-prática).
+
+- [data/raw/](data/raw/) contém o CSV original.
+- [sql/](sql/) prepara os dados, cria as variáveis e verifica a qualidade.
+- [src/](src/) reúne os cálculos e gráficos usados pelo notebook e pelo app.
+- [notebooks/](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb) apresenta a análise com tabelas e gráficos interativos.
+- [app/](app/) contém o simulador de tutoria e a estimativa de nota.
+- [.streamlit/](.streamlit/) configura a aparência e o funcionamento do app.
+- [tests/](tests/) verifica os dados, os cálculos e as telas.
+- [docs/](docs/) contém as [decisões e seus motivos](docs/DECISOES.md) e o [dicionário de dados](docs/dicionario-de-dados.md).
+- [docs/imagens/](docs/imagens/) guarda as capturas das telas e dos gráficos.
 
 ## Três resultados da análise
 
