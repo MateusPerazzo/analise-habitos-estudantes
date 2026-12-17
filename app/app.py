@@ -203,9 +203,10 @@ def configurar_prioridade(alunos, estimativas):
 
 def priorizar_apoio(alunos):
     st.markdown(
-        "Na simulação, os hábitos do início do período indicam quem pode ficar abaixo do corte "
-        "na próxima prova. Usamos a nota real de cada aluno só para avaliar a seleção. "
-        "Se a nota já for conhecida, ordene pela própria nota."
+        "Uso previsto: uma turma nova, que ainda não fez a prova. A escola coleta os hábitos "
+        "no início do período e a estimativa indica quem pode ficar abaixo do corte na próxima "
+        "prova, a tempo de oferecer tutoria. Nesta base, a nota real serve só de gabarito "
+        "para avaliar a seleção."
     )
     estimativas = obter_estimativas(alunos)
     with st.container(border=True):

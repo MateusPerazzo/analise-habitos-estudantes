@@ -4,11 +4,11 @@ Case técnico de Analytics Engineer (estágio) da Klubi. Analisamos os hábitos 
 
 ## Conclusões em 1 minuto
 
-Para decidir quem chamar para as **150 vagas de tutoria**, recomendamos começar pelas menores notas estimadas e conversar com cada aluno. Na simulação, a escola coleta os hábitos no início do período, antes da prova, para prever quem tende a tirar menos de 60 na próxima avaliação.
+**A ideia: agir antes da nota ruim.** Esta base é uma turma que já fez a prova. Com ela, aprendemos como os hábitos se ligam à nota. Na turma seguinte, a escola coleta só os hábitos, no início do período e antes de qualquer prova, e o app aponta quem tende a ficar abaixo de 60. Assim, a tutoria chega a tempo de evitar a nota baixa, e não depois dela.
 
-A nota real de cada aluno serve só para avaliar a escolha. No histórico, 280 dos 1.000 alunos ficaram abaixo de 60. Se a nota já for conhecida, ordene pela própria nota, da menor para a maior.
+**Como testamos.** Aqui as notas já existem: 280 dos 1.000 alunos ficaram abaixo de 60. Escolher por elas seria trivial e não ajudaria uma turma nova, então usamos as notas só como gabarito. O modelo estima a nota de cada aluno sem ver a nota dele, e depois conferimos quantos alunos em risco cada estratégia teria encontrado.
 
-Em **200 divisões** da turma, com 30 vagas em cada grupo de teste, a nota estimada alcançou em média **29,7 alunos em risco**. Ordenar pelo menor tempo de estudo alcançou **27,0** e convidar quem estuda menos de 2 h por dia alcançou **24,5**. [A base parece sintética](#limitações), então vale validar a recomendação em uma turma real.
+**Recomendação.** Com **150 vagas de tutoria**, comece pelas menores notas estimadas e converse com cada aluno. Em **200 divisões** da turma, com 30 vagas em cada grupo de teste, a nota estimada alcançou em média **29,7 alunos em risco**. Ordenar pelo menor tempo de estudo alcançou **27,0** e convidar quem estuda menos de 2 h por dia alcançou **24,5**. [A base parece sintética](#limitações), então vale validar a recomendação em uma turma real.
 
 - **Estudo.** Foi o hábito mais associado à nota, com correlação de **0,83**.
 - **Saúde mental.** Entre quem estuda de 3 a menos de 4 h por dia, o grupo com saúde mental alta teve média **13,39 pontos** maior que o de saúde mental baixa.
@@ -33,7 +33,7 @@ Essas associações não provam que os hábitos causaram as diferenças de nota.
 
 ## Como pensamos
 
-- **Tutoria.** A coordenação decide quem chamar antes da prova, por isso usamos os hábitos do início do período para estimar o risco e a nota real de cada aluno apenas para avaliar a seleção.
+- **Tutoria antes da prova.** O valor está em prever: quando a nota sai, já é tarde para a tutoria evitar o resultado ruim. Por isso a escolha usa só os hábitos, que a escola pode coletar no início do período, e a nota real desta base serve apenas de gabarito para medir o acerto.
 - **Risco.** Usamos o corte de 60 pontos como ponto de partida. A [tabela de sensibilidade](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#Sensibilidade-ao-corte-e-%C3%A0s-vagas) também mostra os resultados com cortes de 50 e 70.
 - **Vagas.** O ponto de partida foi 150 vagas (15% da turma). Na [mesma tabela](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#Sensibilidade-ao-corte-e-%C3%A0s-vagas), comparamos vagas para 10%, 15% e 20% dos alunos de teste.
 - **Três formas de escolha.** A regra de 2 h é fácil de explicar e a ordem por horas de estudo permite medir quanto a previsão acrescenta quando as duas listas preenchem todas as vagas.
@@ -85,7 +85,7 @@ Cada caixa mostra a metade central das notas do grupo. A linha dentro dela marca
 
 A coordenação de uma escola ou faculdade pode usar o app para decidir quem chamar primeiro para a tutoria. Na aba **Priorizar apoio**, ela escolhe quantas vagas tem e qual nota define risco.
 
-Na simulação, a escola coleta os hábitos no início do período, antes da prova. A estimativa indica quem tende a ficar abaixo do corte na próxima prova. A nota real de cada aluno serve apenas para avaliar a escolha. Se a nota já for conhecida, ordene pela própria nota, da menor para a maior.
+O uso previsto é com uma turma nova, que ainda não fez a prova. A escola coleta os hábitos no início do período, e a estimativa indica quem tende a ficar abaixo do corte, a tempo de oferecer tutoria. Nesta base, a nota real de cada aluno serve apenas de gabarito para avaliar a escolha.
 
 - **Regra simples.** Na comparação, entram os alunos que estudam menos de 2 h por dia. Se faltarem vagas, ficam os que estudam menos.
 - **Menos horas de estudo primeiro.** A coordenação chama quem estuda menos até preencher as vagas, sem o limite de 2 h.
