@@ -38,7 +38,7 @@ Essas associações não provam que os hábitos causaram as diferenças de nota.
 - **Risco.** Usamos o corte de 60 pontos como ponto de partida. A [tabela de sensibilidade](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#Sensibilidade-ao-corte-e-%C3%A0s-vagas) também mostra os resultados com cortes de 50 e 70.
 - **Vagas.** O ponto de partida foi 150 vagas (15% da turma). Na [mesma tabela](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#Sensibilidade-ao-corte-e-%C3%A0s-vagas), comparamos vagas para 10%, 15% e 20% dos alunos de teste.
 - **Três formas de escolha.** A regra de 2 h é fácil de explicar e a ordem por horas de estudo permite medir quanto a previsão acrescenta quando as duas listas preenchem todas as vagas.
-- **Dados.** Como há uma linha por aluno, as camadas de preparação (*staging*), análise e qualidade em SQL bastam para compartilhar os dados sem as tabelas extras de um modelo estrela.
+- **Dados.** Organizamos o tratamento em camadas no SQL (preparação, análise e qualidade), para que qualquer pessoa refaça o caminho a partir do arquivo original.
 
 A coordenação pode ajustar o corte e o número de vagas no app.
 
@@ -118,7 +118,13 @@ A coordenação pode baixar a lista em CSV, que abre direto no Excel. A lista n�
 
 ### Como aplicar a ideia na Klubi
 
-Em um consórcio, a equipe de atendimento pode ter menos horários de contato do que clientes em risco de atrasar a parcela. Com dados próprios, a Klubi poderia comparar uma regra simples com uma fila ordenada pelo risco estimado de atraso. Para o mesmo limite diário de contatos, a equipe mediria quantos clientes que depois atrasaram a parcela apareceram em cada lista.
+A lógica do case vale para um consórcio: usar o comportamento de hoje para agir antes do problema. Na escola, o problema é a nota baixa. Na Klubi, seria o atraso da parcela.
+
+- **Prever.** Com o histórico de cada cliente, como pagamentos anteriores e uso do app, um modelo estimaria quem tende a atrasar a próxima parcela, ainda antes do vencimento.
+- **Agir.** O agente automatizado de atendimento procuraria esses clientes primeiro, antes do vencimento, com um lembrete, a segunda via do boleto ou uma opção de negociação. Os casos que precisassem de uma pessoa iriam para a equipe humana, começando pelos de maior risco, do mesmo jeito que as vagas de tutoria vão primeiro para quem mais precisa.
+- **Medir.** A Klubi compararia a lista do modelo com uma regra simples, como "quem já atrasou antes", e veria em qual delas apareceram mais clientes que de fato atrasaram.
+
+Mesmo com o atendimento automatizado, a ordem importa: mensagens demais incomodam quem paga em dia, e o tempo da equipe humana continua limitado.
 
 ## Os dados e como tratamos
 
@@ -178,8 +184,6 @@ src/ (Python)  <- carrega os dados pelo SQL e guarda os cálculos usados nos doi
 ```
 
 O DuckDB monta o banco em memória. A etapa de preparação (`staging`) padroniza os dados antes dos cálculos. O app e o notebook usam as mesmas [métricas](src/metricas.py) e os mesmos [gráficos](src/graficos.py).
-
-A base contém uma linha por aluno, sem histórico de provas. Um modelo estrela separaria os resultados e as características dos alunos em tabelas relacionadas. Aqui isso exigiria juntar tabelas para recuperar informações que já aparecem uma única vez por aluno.
 
 ## Método estatístico
 
