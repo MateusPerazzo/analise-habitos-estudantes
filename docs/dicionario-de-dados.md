@@ -29,7 +29,7 @@
 | `faixa_estudo` | < 1 h, 1–2 h, 2–3 h, 3–4 h, 4–5 h, 5–6 h, 6 h ou mais |
 | `faixa_saude_mental` | 1–3 (baixa), 4–7 (média), 8–10 (alta) |
 | `faixa_entretenimento` | < 3 h, 3–6 h, 6 h ou mais |
-| `faixa_sono` | a definir olhando a distribuição |
-| `faixa_nota` | blocos de 10 pontos |
+| `faixa_sono` | menos de 5 h, de 5 a menos de 6 h, de 6 a menos de 7 h, de 7 a menos de 8 h, 8 h ou mais |
+| `faixa_nota` | abaixo de 40, blocos de 10 pontos entre 40 e 90 e uma última faixa de 90 a 100, inclusive |
 
 Nada derivado da nota entra no modelo de estimativa da aba "estimar nota".
