@@ -21,4 +21,4 @@ def test_roda_de_outra_pasta(tmp_path, monkeypatch):
     r = subprocess.run([sys.executable, str(raiz / "rodar_tudo.py"), "--rapido"],
                        cwd=tmp_path, capture_output=True, text=True)
     assert r.returncode == 0
-    assert "Alunos carregados: 1000" in r.stdout and "8 de 8 OK" in r.stdout
+    assert "Alunos carregados: 1000" in r.stdout and "13 de 13 OK" in r.stdout

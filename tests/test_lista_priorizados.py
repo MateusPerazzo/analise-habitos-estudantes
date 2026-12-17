@@ -36,13 +36,39 @@ def test_lista_por_estimativa(turma):
     assert (notas < 60).sum() == resultado.em_risco_selecionados
 
 
-@pytest.mark.parametrize("vagas, marcas", [(1, ["Sim", "Não"]), (0, ["Não", "Não"])])
-def test_lista_regra_sem_truncar(turma, vagas, marcas):
+@pytest.mark.parametrize("vagas, ids", [(1, ["C"]), (0, []), (None, ["C", "B"])])
+def test_lista_regra_limita_pelas_horas(turma, vagas, ids):
     lista = metricas.lista_priorizados(*turma, "Regra simples", vagas, max_horas_estudo=2)
-    assert list(lista) == COLUNAS + ["Dentro das vagas"]
-    assert lista["Código do aluno"].tolist() == ["B", "C"]
-    assert lista["Posição"].tolist() == [1, 2]
-    assert lista["Dentro das vagas"].tolist() == marcas
+    assert list(lista) == COLUNAS
+    assert lista["Código do aluno"].tolist() == ids
+    assert lista["Posição"].tolist() == list(range(1, len(ids) + 1))
+
+
+def test_estudo_ordena_toda_turma_e_desempata_por_id(turma):
+    dados, modelo = turma
+    dados = dados.assign(horas_estudo_dia=[4, 3, 3])
+    forma = "Menos horas de estudo primeiro"
+    lista = metricas.lista_priorizados(dados, modelo, forma, 1, max_horas_estudo=2)
+    assert list(lista) == COLUNAS
+    assert lista["Código do aluno"].tolist() == ["B"]
+    resultado = metricas.priorizar_por_estudo(dados, 1)
+    assert resultado.nota_media == 45
+    assert resultado.selecionados == resultado.em_risco_selecionados == 1
+
+
+@pytest.mark.parametrize("forma", [
+    "Regra simples", "Menos horas de estudo primeiro", "Ordem pela nota estimada",
+])
+def test_lista_e_avaliacao_reutilizam_estimativas_por_indice(turma, forma):
+    dados, modelo = turma
+    estimativas = pd.Series({6: 76.44, 8: 67.41, 4: 15.32})
+    lista = metricas.lista_priorizados(
+        dados, modelo, forma, 1, estimativas=estimativas, max_horas_estudo=2
+    )
+    assert lista.iloc[0, :3].tolist() == [1, "C", 15.3]
+    r = metricas.priorizar_por_estimativa(dados, modelo, 1, estimativas=estimativas)
+    assert r.nota_media == 70
+    modelo.modelo.predict.assert_not_called()
 
 
 def test_lista_vazia(turma):
@@ -50,5 +76,29 @@ def test_lista_vazia(turma):
     assert ordem.empty and list(ordem) == COLUNAS
     for limite in (None, 0):
         regra = metricas.lista_priorizados(*turma, "Regra simples", 2, max_horas_estudo=limite)
-        assert regra.empty and list(regra) == COLUNAS + ["Dentro das vagas"]
+        assert regra.empty and list(regra) == COLUNAS
     turma[1].modelo.predict.assert_not_called()
+
+
+@pytest.mark.parametrize("forma", [
+    "Regra simples", "Menos horas de estudo primeiro", "Ordem pela nota estimada",
+])
+def test_lista_antes_da_prova_com_coluna_de_notas_vazia(alunos, forma):
+    modelo = metricas.treinar_modelo(alunos.iloc[5:])
+    turma = alunos.iloc[:5].assign(nota_prova=float("nan"))
+    previsoes = modelo.modelo.predict(turma[modelo.variaveis]).clip(0, 100).round(1)
+    por_codigo = dict(zip(turma.id_aluno, previsoes))
+    lista = metricas.lista_priorizados(turma, modelo, forma, 3, max_horas_estudo=10)
+    assert len(lista) == 3
+    assert lista["Nota estimada"].tolist() == lista["Código do aluno"].map(por_codigo).tolist()
+
+
+def test_base_inteira_sem_cache_tambem_usa_previsoes_cruzadas(alunos):
+    modelo = metricas.treinar_modelo(alunos)
+    notas = metricas.estimativas_cruzadas(alunos)
+    esperada = alunos.assign(estimativa=notas).sort_values(["estimativa", "id_aluno"]).head(150)
+    lista = metricas.lista_priorizados(alunos, modelo, "Ordem pela nota estimada", 150)
+    assert lista["Código do aluno"].tolist() == esperada.id_aluno.tolist()
+    assert lista["Nota estimada"].tolist() == esperada.estimativa.round(1).tolist()
+    avaliacao = metricas.priorizar_por_estimativa(alunos, modelo, 150)
+    assert avaliacao.nota_media == pytest.approx(esperada.nota_prova.mean())

@@ -1,37 +1,58 @@
 # Hábitos e desempenho de estudantes
 
-Dos 1.000 estudantes, 280 tiraram menos de 60 pontos.<br>
-O tempo de estudo foi o hábito com a associação mais forte com a nota.<br>
-Com 150 vagas de tutoria, quem a coordenação deve chamar primeiro?
+## Resumo em 1 minuto
 
-## O app em três telas
+Para decidir quem chamar para as **150 vagas de tutoria**, recomendamos começar pelas menores notas estimadas e conversar com cada aluno. Na simulação, a escola coleta os hábitos no início do período, antes da prova, para prever quem tende a tirar menos de 60 na próxima avaliação.
 
-### Visão geral
+A nota real de cada aluno serve só para avaliar a escolha. No histórico, 280 dos 1.000 alunos ficaram abaixo de 60. Se a nota já for conhecida, ordene pela própria nota, da menor para a maior.
 
-![Distribuição das notas e relação entre hábitos e desempenho](docs/imagens/visao-geral.png)
+Em **200 divisões** da turma, com 30 vagas em cada grupo de teste, a nota estimada alcançou em média **29,7 alunos em risco**. Ordenar pelo menor tempo de estudo alcançou **27,0** e convidar quem estuda menos de 2 h por dia alcançou **24,5**. A base parece sintética, então vale validar a recomendação em uma turma real.
 
-### Priorizar apoio
+- **Estudo.** Foi o hábito mais associado à nota, com correlação de **0,83**.
+- **Saúde mental.** Entre quem estuda de 3 a menos de 4 h por dia, o grupo com saúde mental alta teve média **13,39 pontos** maior que o de saúde mental baixa.
+- **Entretenimento.** Quem soma menos de 3 h diárias de redes sociais e Netflix teve média **12,73 pontos** maior que quem soma 6 h ou mais.
 
-![Simulação da escolha de alunos para as vagas de tutoria](docs/imagens/priorizar-apoio.png)
+Essas associações não provam que os hábitos causaram as diferenças de nota.
 
-### Estimar nota
+[Ver a análise no nbviewer](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb) · [Ver o app em três telas](#aplicação-prática) · [Como rodar](#como-rodar)
 
-![Estimativa de nota a partir dos hábitos de um aluno](docs/imagens/estimar-nota.png)
+## Mapa do repositório
+
+Comece pelas [respostas neste README](#respostas-ao-enunciado), confira os cálculos no [notebook](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb) e experimente as três formas de escolher alunos no [app](#aplicação-prática).
+
+- [data/raw/](data/raw/) contém o CSV original.
+- [sql/](sql/) prepara os dados, cria as variáveis e verifica a qualidade.
+- [src/](src/) reúne os cálculos e gráficos usados pelo notebook e pelo app.
+- [notebooks/](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb) apresenta a análise com tabelas e gráficos interativos.
+- [app/](app/) contém o simulador de tutoria e a estimativa de nota.
+- [.streamlit/](.streamlit/) configura a aparência e o funcionamento do app.
+- [tests/](tests/) verifica os dados, os cálculos e as telas.
+- [docs/](docs/) contém o [plano](docs/PLANO.md), as [decisões](docs/DECISOES.md) e o [dicionário de dados](docs/dicionario-de-dados.md).
+- [docs/imagens/](docs/imagens/) guarda as capturas das telas e dos gráficos.
+- [docs/processo/](docs/processo/) reúne o planejamento e registro do trabalho com IA.
+
+## Como pensamos
+
+- **Tutoria.** A coordenação decide quem chamar antes da prova, por isso usamos os hábitos do início do período para estimar o risco e a nota real de cada aluno apenas para avaliar a seleção.
+- **Risco.** Usamos nota abaixo de 60 como hipótese para contar quantos alunos em risco cada estratégia alcança.
+- **Vagas.** Simulamos 150 vagas (15% da turma) para comparar as três listas com o mesmo limite de atendimento.
+- **Três formas de escolha.** A regra de 2 h é fácil de explicar e a ordem por horas de estudo permite medir quanto a previsão acrescenta quando as duas listas preenchem todas as vagas.
+- **Dados.** Como há uma linha por aluno, as camadas de preparação (*staging*), análise e qualidade em SQL bastam para compartilhar os dados sem as tabelas extras de um modelo estrela.
+
+A coordenação pode ajustar o corte e o número de vagas no app.
 
 ## Respostas ao enunciado
 
 | Tarefa ou pergunta | Resposta | Onde conferir |
 |---|---|---|
-| 1. Exploração | A base tem 1.000 alunos e 16 colunas: um código, 9 medidas numéricas e 6 categorias. A nota média é 69,6, com 280 alunos abaixo de 60 e 48 no teto de 100. Só a escolaridade dos pais tem valores ausentes (91). Os 8 testes de qualidade passaram sem falhas. | [1. Diagnóstico da base](notebooks/analise.ipynb#1.-Diagn%C3%B3stico-da-base) e [testes em SQL](sql/03_qualidade.sql) |
-| 2. Engenharia de dados | Preservamos os 91 casos sem informação sobre a escolaridade dos pais. Criamos 6 colunas com o tempo total de entretenimento e as faixas de estudo, saúde mental, entretenimento, sono e nota. | [Tratamento](sql/01_staging.sql) e [variáveis derivadas](sql/02_analitico.sql) |
-| 3. Análise estatística | O estudo teve a maior correlação com a nota tanto pelo método de Pearson (0,83) quanto pelo de Spearman (0,81). | [2. Correlações com a nota](notebooks/analise.ipynb#2.-Qual-h%C3%A1bito-tem-a-rela%C3%A7%C3%A3o-mais-forte-com-a-nota?) |
-| 4. Aplicação prática | Na simulação com 150 vagas, a coordenação alcançou 125 alunos abaixo de 60 pela regra de estudo ou 150 pela ordem das menores notas estimadas. | [Aba Priorizar apoio](app/app.py#L182) |
-| 5. Visualização | O mapa de correlações e o gráfico de pontos destacam a relação entre estudo e nota. O gráfico de caixas compara as notas em 3 faixas de entretenimento. | [2. Mapa e dispersão](notebooks/analise.ipynb#2.-Qual-h%C3%A1bito-tem-a-rela%C3%A7%C3%A3o-mais-forte-com-a-nota?) e [4. Gráfico de caixas](notebooks/analise.ipynb#4.-Como-as-notas-variam-com-o-entretenimento?) |
-| Quais hábitos mais afetam as notas? | Estudo (0,83) e saúde mental (0,32) têm as maiores associações positivas. O entretenimento apresenta a maior associação negativa (−0,24). | [9. Conclusões e recomendações](notebooks/analise.ipynb#9.-Conclus%C3%B5es-e-recomenda%C3%A7%C3%B5es) |
-| Que recomendações práticas surgem dos dados? | Para uma regra fácil de explicar, convide quem estuda menos de 2 h por dia. Para preencher as vagas, comece pelas menores notas estimadas. | [5. Quem atender com 150 vagas?](notebooks/analise.ipynb#5.-Quem-atender-com-150-vagas?) |
-| Há diferenças entre grupos (ex.: gênero, saúde mental, etc.)? | Por gênero, quase nenhuma: as médias variam de 69,37 a 70,65. Por saúde mental, sim: a média do grupo com saúde mental alta supera a do grupo com saúde mental baixa em 12,98 pontos. | [6. Médias por grupo](notebooks/analise.ipynb#6.-Em-quais-grupos-as-m%C3%A9dias-ficam-pr%C3%B3ximas?) e [3. Saúde mental](notebooks/analise.ipynb#3.-A-diferen%C3%A7a-por-sa%C3%BAde-mental-aparece-na-mesma-faixa-de-estudo?) |
-
-[Ver o notebook no nbviewer](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb) (os gráficos interativos aparecem lá; no GitHub, o notebook mostra só as tabelas e os textos).
+| 1. Exploração | São 1.000 alunos e 16 colunas (um código, 9 numéricas e 6 categorias). A nota média foi 69,6 e 280 ficaram abaixo de 60. Há 91 registros ambíguos de escolaridade dos pais. Os 13 testes de qualidade passaram. | [Os dados e como tratamos](#os-dados-e-como-tratamos), [1. Diagnóstico da base](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#1.-Diagn%C3%B3stico-da-base) e [testes em SQL](sql/03_qualidade.sql) |
+| 2. Engenharia de dados | Preservamos os 91 registros com `None` em uma categoria própria. Criamos 6 variáveis para medir o entretenimento e comparar grupos. | [Para que servem as variáveis](#para-que-servem-as-6-variáveis-derivadas), [tratamento](sql/01_staging.sql) e [variáveis derivadas](sql/02_analitico.sql) |
+| 3. Análise estatística | Pelo método de Pearson, o estudo teve a maior correlação positiva com a nota (0,83) e o entretenimento, a maior negativa (−0,24). Redes sociais e Netflix tiveram −0,17 cada. | [2. Correlações com a nota](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#2.-Qual-h%C3%A1bito-tem-a-rela%C3%A7%C3%A3o-mais-forte-com-a-nota?) |
+| 4. Aplicação prática | A coordenação de uma escola ou faculdade usa o app para decidir quem chamar primeiro para a tutoria com vagas limitadas. Com 150 vagas, a regra de 2 h alcançou 125 dos 280 alunos em risco, a ordem por estudo alcançou 138 e a nota estimada alcançou 150. | [Aplicação prática](#aplicação-prática) |
+| 5. Visualização | O app é o painel interativo (dashboard) para explorar as notas e simular escolhas. O notebook traz o mapa de correlações, o gráfico de estudo e nota e a comparação de 3 faixas de entretenimento. | [App](#aplicação-prática), [2. Mapa e dispersão](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#2.-Qual-h%C3%A1bito-tem-a-rela%C3%A7%C3%A3o-mais-forte-com-a-nota?) e [4. Gráfico de caixas](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#4.-Como-as-notas-variam-com-o-entretenimento?) |
+| Quais hábitos mais afetam as notas? | Estudo (0,83) e saúde mental (0,32) têm as maiores associações positivas. O entretenimento apresenta a maior associação negativa (−0,24). | [9. Conclusões e recomendações](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#9.-Conclus%C3%B5es-e-recomenda%C3%A7%C3%B5es) |
+| Que recomendações práticas surgem dos dados? | Priorize as menores notas estimadas ou, para usar só o tempo de estudo, chame quem estuda menos, com ou sem o limite de 2 h. Na tutoria, converse sobre bem-estar (13,39 pontos de diferença por saúde mental na mesma faixa de estudo) e sobre como dividir o tempo entre estudo e lazer (12,73 pontos entre as faixas extremas de entretenimento). | [5. Escolha dos alunos](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#5.-Quem-atender-com-150-vagas?) e [9. Recomendações](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#9.-Conclus%C3%B5es-e-recomenda%C3%A7%C3%B5es) |
+| Há diferenças entre grupos (ex.: gênero, saúde mental, etc.)? | Por gênero, as médias variam pouco, de 69,37 a 70,65. Por saúde mental, a média do grupo com avaliação alta supera a do grupo com avaliação baixa em 12,98 pontos. | [6. Diferenças entre grupos](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#6.-H%C3%A1-diferen%C3%A7as-entre-grupos?) e [3. Saúde mental](https://nbviewer.org/github/MateusPerazzo/analise-habitos-estudantes/blob/main/notebooks/analise.ipynb#3.-A-diferen%C3%A7a-por-sa%C3%BAde-mental-aparece-na-mesma-faixa-de-estudo?) |
 
 ## Três resultados da análise
 
@@ -61,25 +82,104 @@ Cada caixa mostra a metade central das notas do grupo. A linha dentro dela marca
 
 ## Aplicação prática
 
-A coordenação de uma escola ou faculdade pode usar o app para decidir quem chamar primeiro para a tutoria. Na aba **Priorizar apoio**, ela escolhe quantas vagas tem e qual nota define risco. Na simulação, consideramos em risco quem tirou menos de 60.
+A coordenação de uma escola ou faculdade pode usar o app para decidir quem chamar primeiro para a tutoria. Na aba **Priorizar apoio**, ela escolhe quantas vagas tem e qual nota define risco.
 
-- **Menos de 2 h de estudo por dia** seleciona 133 alunos e deixa 17 vagas livres. Dos 280 em risco, 125 entram na lista e 155 ficam de fora.
-- **Ordem pela nota estimada** preenche as 150 vagas a partir da menor estimativa. A lista inclui 150 alunos em risco e deixa 130 de fora.
+Na simulação, a escola coleta os hábitos no início do período, antes da prova. A estimativa indica quem tende a ficar abaixo do corte na próxima prova. A nota real de cada aluno serve apenas para avaliar a escolha. Se a nota já for conhecida, ordene pela própria nota, da menor para a maior.
 
-Essa simulação inclui alunos usados para ajustar o modelo. Para comparar as estratégias, separamos **200 alunos que ficaram fora do treino** e mantivemos vagas para 15% deles. Nesse conjunto, 51 alunos tiraram menos de 60.
+- **Regra simples.** Na comparação, entram os alunos que estudam menos de 2 h por dia. Se faltarem vagas, ficam os que estudam menos.
+- **Menos horas de estudo primeiro.** A coordenação chama quem estuda menos até preencher as vagas, sem o limite de 2 h.
+- **Ordem pela nota estimada.** A coordenação começa pelas menores estimativas. Em todas as opções, o menor código de aluno desempata.
 
-| Estratégia com 30 vagas | Selecionados | Em risco entre os selecionados (acerto) | Parcela dos 51 em risco alcançada (cobertura) | Vagas livres |
-|---|---:|---:|---:|---:|
-| Menos de 2 h de estudo | 25 | 24 de 25 (96%) | 47,06% | 5 |
-| Menores notas estimadas | 30 | 30 de 30 (100%) | 58,82% | 0 |
+**Acerto** é a parcela da lista que ficou abaixo do corte. **Cobertura** é a parcela dos alunos em risco incluída na lista. O máximo possível é o número de vagas dividido pelo total em risco, limitado a 100%. Quando há menos vagas que alunos em risco, 100% de acerto significa apenas que todos os selecionados estavam em risco.
 
-A ordem por nota estimada alcançou 6 alunos em risco a mais no teste. **Os dados são provavelmente sintéticos**, o que pode explicar o acerto tão alto. O ganho pode ser menor em uma turma real.
+### Na turma inteira
 
-A coordenação pode baixar a lista de alunos em CSV, um arquivo que abre em planilhas. Na regra simples, a coluna "Dentro das vagas" indica quem cabe no limite escolhido. A lista aponta quem pode precisar de apoio. É preciso conversar com cada aluno para entender o motivo.
+Dividimos a turma em 5 partes. Para estimar as notas de cada parte, ajustamos o modelo apenas nas outras 4. Essa validação cruzada evita que a nota do aluno entre no cálculo da própria estimativa. O app usa as mesmas previsões.
+
+| Estratégia com 150 vagas | Selecionados | Em risco | Acerto | Cobertura dos 280 | Máximo possível | Vagas livres |
+|---|---:|---:|---:|---:|---:|---:|
+| Menos de 2 h de estudo | 133 | 125 | 93,98% | 44,64% | 53,57% | 17 |
+| Menos horas de estudo primeiro | 150 | 138 | 92% | 49,29% | 53,57% | 0 |
+| Menores notas estimadas | 150 | 150 | 100% | 53,57% | 53,57% | 0 |
+
+### Em alunos separados para teste
+
+Com a semente 42, reservamos 200 alunos para o teste e treinamos o modelo nos outros 800. Dos 200, 51 tiraram menos de 60. Mantivemos vagas para 15% do grupo.
+
+| Estratégia com 30 vagas | Selecionados | Em risco | Acerto | Cobertura dos 51 | Máximo possível | Vagas livres |
+|---|---:|---:|---:|---:|---:|---:|
+| Menos de 2 h de estudo | 25 | 24 | 96% | 47,06% | 58,82% | 5 |
+| Menos horas de estudo primeiro | 30 | 28 | 93,33% | 54,90% | 58,82% | 0 |
+| Menores notas estimadas | 30 | 30 | 100% | 58,82% | 58,82% | 0 |
+
+### Em 200 divisões aleatórias
+
+Repetimos o teste com sementes de 0 a 199 para variar quem ficou em cada grupo. A cada rodada, usamos 80% para treinar e os outros 20% para medir quantos alunos em risco cada estratégia alcançou com as mesmas 30 vagas.
+
+| Estratégia | Média de alunos em risco alcançados | Mínimo | Máximo |
+|---|---:|---:|---:|
+| Menos de 2 h de estudo | 24,5 | 14 | 30 |
+| Menos horas de estudo primeiro | 27,0 | 19 | 30 |
+| Menores notas estimadas | 29,7 | 27 | 30 |
+
+A nota estimada alcançou mais alunos em risco, em média, mesmo em comparação com a outra opção que preenche todas as vagas. **A base parece sintética** e as divisões reutilizam os mesmos alunos. O ganho pode ser menor em outra turma.
+
+A coordenação pode baixar a lista em CSV, um arquivo que abre em planilhas. Nas duas opções por tempo de estudo, a nota estimada aparece só como informação. A lista indica risco. É preciso conversar com o aluno para entender o motivo.
+
+### Visão geral
+
+![Distribuição das notas e relação entre hábitos e desempenho](docs/imagens/visao-geral.png)
+
+### Priorizar apoio
+
+![Simulação da escolha de alunos para as vagas de tutoria](docs/imagens/priorizar-apoio.png)
+
+### Estimar nota
+
+![Estimativa de nota a partir dos hábitos de um aluno](docs/imagens/estimar-nota.png)
 
 ### Como aplicar a ideia na Klubi
 
 Em um consórcio, a equipe de atendimento pode ter menos horários de contato do que clientes em risco de atrasar a parcela. Com dados próprios, a Klubi poderia comparar uma regra simples com uma fila ordenada pelo risco estimado de atraso. Para o mesmo limite diário de contatos, a equipe mediria quantos clientes que depois atrasaram a parcela apareceram em cada lista.
+
+## Os dados e como tratamos
+
+Cada linha representa um aluno. Das 16 colunas originais, uma identifica o aluno, 9 são numéricas e 6 representam categorias. As notas vão de 18,4 a 100, com média de 69,6. A faixa mais comum, de 70 a menos de 80 pontos, reúne 234 alunos.
+
+O valor `None` aparece 91 vezes na escolaridade dos pais. Pode significar "nenhuma escolaridade" ou "não informado". Mantivemos esses casos numa categoria separada para não presumir nenhum dos dois sentidos. "Não informado" é apenas o rótulo usado na tabela. A escolaridade dos pais fica fora da seleção e da estimativa.
+
+Após o tratamento, nenhum campo ficou nulo. Preservamos os 22 alunos com valores extremos plausíveis e as 48 notas iguais a 100, o máximo permitido.
+
+### O que os 13 testes de qualidade verificam
+
+Cada [teste em SQL](sql/03_qualidade.sql) encontrou zero falhas. Um valor nulo também reprova a verificação da faixa correspondente.
+
+1. Nenhum código de aluno se repete.
+2. Nenhum código está ausente, vazio ou contém apenas espaços.
+3. A nota da prova fica entre 0 e 100.
+4. A frequência às aulas fica entre 0% e 100%.
+5. As horas de estudo, redes sociais, Netflix e sono são iguais ou superiores a zero.
+6. A avaliação de saúde mental fica entre 1 e 10.
+7. Gênero, dieta, internet e escolaridade dos pais têm apenas categorias previstas.
+8. As bases original, tratada e analítica têm o mesmo número de linhas.
+9. Nenhuma das 22 colunas da base analítica tem valores nulos, inclusive respostas de sim ou não e faixas.
+10. A idade fica entre 10 e 100 anos.
+11. O sono fica entre 0 e 24 h por dia.
+12. A frequência de exercício fica entre 0 e 7.
+13. Estudo, redes sociais, Netflix e sono somam no máximo 24 h por dia.
+
+### Para que servem as 6 variáveis derivadas
+
+| [Variável criada em SQL](sql/02_analitico.sql) | Uso |
+|---|---|
+| `horas_entretenimento` | Somar o tempo diário em redes sociais e Netflix. |
+| `faixa_estudo` | Comparar notas por tempo de estudo e definir regras de seleção. |
+| `faixa_saude_mental` | Comparar alunos com tempo de estudo parecido e avaliações de saúde mental diferentes. |
+| `faixa_entretenimento` | Comparar a distribuição das notas em 3 grupos de tempo de tela. |
+| `faixa_sono` | Ver se a relação com a nota muda conforme as horas de sono. |
+| `faixa_nota` | Mostrar quantos alunos há em cada intervalo de notas. |
+
+Nas faixas de horas, o limite inferior entra no grupo e o superior entra no seguinte. A nota média foi 65,01 com menos de 5 h de sono, 72,97 de 7 a menos de 8 h e 70,49 com 8 h ou mais.
 
 ## Arquitetura
 
@@ -103,24 +203,15 @@ O DuckDB monta o banco em memória. A etapa de preparação (`staging`) padroniz
 
 A base contém uma linha por aluno, sem histórico de provas. Um modelo estrela separaria os resultados e as características dos alunos em tabelas relacionadas. Aqui isso exigiria juntar tabelas para recuperar informações que já aparecem uma única vez por aluno.
 
-## Decisões de tratamento
-
-- Mantivemos os 91 valores `None` de escolaridade dos pais como "Não informado". Após o tratamento, nenhum campo ficou nulo.
-- Preservamos os 22 alunos com valores extremos porque os valores são plausíveis.
-- Mantivemos as 48 notas iguais a 100, o máximo permitido.
-- Nas faixas de horas, o limite inferior entra no grupo e o superior entra no seguinte.
-
-O [dicionário de dados](docs/dicionario-de-dados.md) detalha os campos e o [registro de decisões](docs/DECISOES.md) traz os motivos das escolhas.
-
 ## Método estatístico
 
-Pearson mede a intensidade e a direção de uma relação linear. Spearman compara a posição dos alunos quando ordenados por cada variável. Para categorias como gênero, comparamos as médias dos grupos.
+Pearson mede a intensidade e a direção de uma relação linear. Spearman compara a posição dos alunos quando ordenados por cada variável. O estudo também teve a maior correlação com a nota por esse método (0,81). Para categorias como gênero, comparamos as médias dos grupos.
 
 A média de quem estuda de 3 a menos de 4 h superou em **9,75 pontos** a de quem estuda de 2 a menos de 3 h. Para estimar a incerteza, repetimos 10.000 sorteios dentro de cada grupo, permitindo que o mesmo aluno aparecesse mais de uma vez por sorteio. Esse método, chamado *bootstrap*, produziu um intervalo de confiança de 95% de **7,90 a 11,59 pontos** para a diferença.
 
 A aba **Estimar nota** usa regressão linear, um modelo que combina seis medidas com pesos ajustados nos 800 alunos de treino. Entram no cálculo estudo, saúde mental, entretenimento, sono, exercício e presença nas aulas.
 
-Nos 200 alunos de teste, a distância média entre a previsão e a nota real foi de **4,12 pontos**. Prever a média do treino para todos resultou em erro médio de **12,38 pontos**. Calculamos os erros antes de limitar a estimativa individual do app à escala de 0 a 100.
+Nos 200 alunos de teste, a distância média entre a previsão e a nota real foi de **4,12 pontos**. Prever a média do treino para todos resultou em erro médio de **12,38 pontos**. Em 90% dos alunos de teste, o erro ficou abaixo de 8,01 pontos. O app limita os controles aos valores observados e avisa se a estimativa sair da escala. Calculamos os erros antes de limitar a estimativa individual do app à escala de 0 a 100.
 
 ## Como rodar
 
@@ -134,7 +225,7 @@ Use uma pasta com caminho curto, por exemplo `C:\projetos\klubi`. Se aparecer `W
 2. `py -3.12 -m venv .venv` cria a pasta `.venv` com o ambiente isolado do projeto.
 3. `.\.venv\Scripts\Activate.ps1` ativa o ambiente e o terminal passa a indicar `(.venv)`.
 4. `pip install -r requirements.txt` instala os pacotes nas versões indicadas.
-5. `python rodar_tudo.py` atualiza o notebook e mostra `8 de 8 OK` e `76 passed` no resumo.
+5. `python rodar_tudo.py` atualiza o notebook e mostra `13 de 13 OK` e a quantidade de testes automáticos que passaram.
 6. `python -m streamlit run app/app.py` mostra o endereço local do app, normalmente `http://localhost:8501`.
 
 ### Mac/Linux
@@ -143,7 +234,7 @@ Use uma pasta com caminho curto, por exemplo `C:\projetos\klubi`. Se aparecer `W
 2. `python3.12 -m venv .venv` cria a pasta `.venv` com o ambiente isolado do projeto.
 3. `source .venv/bin/activate` ativa o ambiente e o terminal passa a indicar `(.venv)`.
 4. `pip install -r requirements.txt` instala os pacotes nas versões indicadas.
-5. `python rodar_tudo.py` atualiza o notebook e mostra `8 de 8 OK` e `76 passed` no resumo.
+5. `python rodar_tudo.py` atualiza o notebook e mostra `13 de 13 OK` e a quantidade de testes automáticos que passaram.
 6. `python -m streamlit run app/app.py` mostra o endereço local do app, normalmente `http://localhost:8501`.
 
 Abra o endereço indicado para ver as três abas. Para encerrar o app, pressione `Ctrl+C` no terminal.
@@ -178,19 +269,19 @@ Confira o resumo de `python rodar_tudo.py` antes de abrir o app.
 ```text
 === Resumo ===
 Alunos carregados: 1000
-Testes de qualidade dos dados: 8 de 8 OK
-Testes automáticos: 76 passed
+Testes de qualidade dos dados: 13 de 13 OK
+Testes automáticos: <quantidade de testes aprovados> passed
 Notebook executado: notebooks/analise.ipynb
 Para abrir o app: python -m streamlit run app/app.py
 ```
 
 ## Limitações
 
-As associações observadas não demonstram causa e efeito. O teto de 100 pode esconder diferenças entre os melhores resultados. A base não acompanha os alunos ao longo do tempo, então não permite avaliar se a tutoria melhorou as notas.
+A base é observacional, por isso as associações não demonstram causa e efeito. A coleta antes da prova é uma hipótese da simulação. O arquivo não registra datas de coleta. O teto de 100 pode esconder diferenças entre os melhores resultados. A base não acompanha os alunos ao longo do tempo, então não permite avaliar se a tutoria melhorou as notas.
 
 ## Próximos passos
 
-Validar o corte de 60 e comparar as duas estratégias em uma nova turma antes de oferecer as vagas. Revisar os casos que ficaram de fora e acompanhar as notas após a tutoria.
+Validar o corte de 60 e comparar as três estratégias em uma nova turma antes de oferecer as vagas. Revisar os casos que ficaram de fora e acompanhar as notas após a tutoria.
 
 ## Fonte dos dados
 
@@ -198,6 +289,6 @@ O arquivo `habitos_e_desempenho_estudantil.csv` vem do [enunciado do desafio de 
 
 ## Quem participou
 
-- **Mateus (autor):** tomou todas as decisões e revisou cada etapa antes do commit.
-- **Claudete:** assistente de IA do Mateus, um agente baseado no Claude (Anthropic) que roda no Orca. Ela acompanha o Mateus na busca pelo primeiro estágio: conhece o perfil dele, os projetos e os processos seletivos em andamento, e acompanhou o processo da Klubi desde a primeira conversa. Neste case, ela organizou o planejamento com ele, conferiu os números no CSV, coordenou a execução e revisou o resultado.
-- **Codex (GPT-6.3-Astra, da OpenAI):** outra IA. Fez a primeira análise da base e escreveu o código seguindo o plano de tarefas.
+- **Mateus (autor):** definiu o problema e a aplicação, tomou as decisões de análise e de tratamento dos dados e revisou cada etapa.
+- **Claudete:** assistente de IA do Mateus (agente baseado no Claude, da Anthropic). Ajudou no planejamento, conferiu os números e revisou o resultado.
+- **Codex (GPT-6.3-Astra, da OpenAI):** escreveu o código a partir do plano e das decisões do Mateus.

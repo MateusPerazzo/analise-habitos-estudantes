@@ -35,7 +35,17 @@ def test_regra_menos_de_3h(alunos):
 
 def test_capacidade(alunos):
     assert avaliar_regra(alunos, max_horas_estudo=2, capacidade=150).cabe_na_capacidade is True
-    assert avaliar_regra(alunos, max_horas_estudo=3, capacidade=150).cabe_na_capacidade is False
+    r = avaliar_regra(alunos, max_horas_estudo=3, capacidade=150)
+    assert r.cabe_na_capacidade is False
+    assert r.selecionados == 150
+
+
+def test_regra_filtra_antes_de_limitar_e_desempata_por_id(fict4):
+    turma = fict4.assign(id_aluno=["B", "A", "C", "D"], horas_estudo_dia=[1, 1, 2, 0])
+    r = avaliar_regra(turma, max_saude_mental=4, capacidade=1)
+    assert (r.selecionados, r.em_risco_selecionados, r.em_risco_fora) == (1, 0, 2)
+    assert r.nota_media == 60
+    assert r.acerto == r.cobertura == 0
 
 
 def test_regra_vazia_sem_divisao_por_zero(alunos):

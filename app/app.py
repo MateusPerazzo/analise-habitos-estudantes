@@ -20,9 +20,11 @@ from src.metricas import (
     avaliar_regra,
     comparar_limites_estudo,
     comparar_priorizacoes,
-    estimar_nota,
+    estimar_nota_bruta,
+    estimativas_cruzadas,
     lista_priorizados,
     priorizar_por_estimativa,
+    priorizar_por_estudo,
     treinar_modelo,
 )
 
@@ -31,6 +33,7 @@ st.set_page_config(page_title=TITULO, layout="wide")
 
 obter_alunos = st.cache_data(carregar_alunos)
 obter_modelo = st.cache_resource(treinar_modelo)
+obter_estimativas = st.cache_data(estimativas_cruzadas)
 
 
 def decimal(valor):
@@ -85,7 +88,7 @@ def visao_geral(alunos):
 
 
 def criterios():
-    st.markdown("O aluno precisa atender a todos os critérios ligados.")
+    st.markdown("Quem atende a todos os critérios entra por ordem de menos horas de estudo, até preencher as vagas. A nota estimada é só informativa.")
     estudo, saude, lazer = st.columns(3)
     usar_estudo = estudo.checkbox("Estudo", key="usar_estudo")
     horas = estudo.slider("Menos de (h/dia)", 0.0, 9.0, 2.0, 0.5,
@@ -108,7 +111,8 @@ def mostrar_resultado(resultado):
         st.subheader(
             f"A seleção inclui {resultado.em_risco_selecionados} de "
             f"{resultado.total_em_risco} {grupo} em risco "
-            f"({percentual(resultado.cobertura)}), com {resultado.em_risco_fora} fora da lista.",
+            f"({percentual(resultado.cobertura)}). Máximo com essas vagas: "
+            f"{percentual(resultado.cobertura_maxima)}. Há {resultado.em_risco_fora} fora da lista.",
             anchor=False,
         )
         # A barra nativa do Streamlit trunca a cobertura em pontos percentuais inteiros.
@@ -120,11 +124,16 @@ def mostrar_resultado(resultado):
         )
     else:
         st.subheader("Nenhum aluno ficou abaixo da nota de corte.", anchor=False)
-    total, acerto, cabe = st.columns(3)
+    total, acerto, livres = st.columns(3)
     total.metric("Selecionados", resultado.selecionados)
     acerto.metric("Acerto", percentual(resultado.acerto),
                   help="Parcela dos selecionados com nota abaixo do corte.")
-    cabe.metric("Cabe nas vagas?", "Sim" if resultado.cabe_na_capacidade else "Não")
+    livres.metric("Vagas livres", resultado.capacidade - resultado.selecionados)
+    if resultado.total_em_risco > resultado.capacidade and resultado.acerto == 1:
+        st.caption(
+            "100% de acerto significa que todos os selecionados estavam em risco. "
+            "As vagas não bastam para atender a todos em risco."
+        )
 
 
 def mostrar_lista(lista):
@@ -142,27 +151,35 @@ def mostrar_lista(lista):
                      row_height=32, hide_index=True)
 
 
-def mostrar_comparacao(alunos, modelo, capacidade, corte):
-    st.subheader("Comparação com regra fixa", anchor=False)
+def mostrar_comparacao(alunos, capacidade, corte, estimativas):
+    st.subheader("Comparação com as mesmas vagas", anchor=False)
     st.markdown(
-        "Aqui a regra inclui todos que estudam menos de 2 h por dia, "
-        "mesmo se faltarem vagas. Os filtros da lista não alteram a comparação."
+        "A regra fixa considera quem estuda menos de 2 h por dia. Se faltarem vagas, "
+        "entram primeiro os que estudam menos. Os filtros acima não alteram a comparação."
     )
-    tabela = comparar_priorizacoes(alunos, capacidade, corte, modelo=modelo).set_index("forma")
-    for coluna in ("acerto", "cobertura"):
+    st.caption(
+        "Dividimos a turma em 5 partes. Para estimar a nota de cada parte, usamos só as outras 4. "
+        "A cobertura máxima é o número de vagas dividido pelo total em risco, até 100%."
+    )
+    tabela = comparar_priorizacoes(alunos, capacidade, corte, estimativas=estimativas).set_index("forma")
+    for coluna in ("acerto", "cobertura", "cobertura_maxima"):
         tabela[coluna] = tabela[coluna].map(percentual)
     st.table(tabela.rename_axis("Prioridade").rename(columns={
         "selecionados": "Selecionados",
         "em_risco_selecionados": "Em risco",
         "acerto": "Acerto",
         "cobertura": "Cobertura",
+        "cobertura_maxima": "Máximo",
         "vagas_sem_uso": "Vagas livres",
     }))
 
 
-def configurar_prioridade(alunos, modelo):
-    forma = st.radio("Como priorizar?", ["Regra simples", "Ordem pela nota estimada"],
-                     horizontal=True)
+def configurar_prioridade(alunos, estimativas):
+    forma = st.radio(
+        "Como priorizar?",
+        ["Regra simples", "Menos horas de estudo primeiro", "Ordem pela nota estimada"],
+        horizontal=True,
+    )
     esquerda, direita = st.columns(2)
     corte = esquerda.slider("Em risco se a nota for menor que", 0, 100, 60)
     capacidade = direita.slider("Capacidade (vagas)", 0, len(alunos), 150, key="capacidade")
@@ -172,25 +189,41 @@ def configurar_prioridade(alunos, modelo):
         resultado = avaliar_regra(alunos, nota_corte=corte, capacidade=capacidade, **filtros)
         if all(valor is None for valor in filtros.values()):
             st.info("Ligue pelo menos um critério para selecionar alunos.")
-        elif not resultado.selecionados:
+        elif capacidade and not resultado.selecionados:
             st.warning("Nenhum aluno selecionado com esses critérios.")
+    elif forma == "Menos horas de estudo primeiro":
+        st.caption("A ordem depende apenas do tempo de estudo. A nota estimada é só informativa.")
+        resultado = priorizar_por_estudo(alunos, capacidade, corte)
     else:
-        resultado = priorizar_por_estimativa(alunos, modelo, capacidade, corte)
+        resultado = priorizar_por_estimativa(
+            alunos, None, capacidade, corte, estimativas=estimativas
+        )
     return forma, capacidade, corte, filtros, resultado
 
 
-def priorizar_apoio(alunos, modelo):
+def priorizar_apoio(alunos):
+    st.markdown(
+        "Na simulação, os hábitos do início do período indicam quem pode ficar abaixo do corte "
+        "na próxima prova. Usamos a nota real de cada aluno só para avaliar a seleção. "
+        "Se a nota já for conhecida, ordene pela própria nota."
+    )
+    estimativas = obter_estimativas(alunos)
     with st.container(border=True):
-        forma, capacidade, corte, filtros, resultado = configurar_prioridade(alunos, modelo)
+        forma, capacidade, corte, filtros, resultado = configurar_prioridade(
+            alunos, estimativas
+        )
     with st.container(border=True):
         mostrar_resultado(resultado)
-    mostrar_lista(lista_priorizados(alunos, modelo, forma, capacidade, corte, **filtros))
+    mostrar_lista(lista_priorizados(
+        alunos, None, forma, capacidade, corte, estimativas=estimativas, **filtros
+    ))
     st.info(
         "A base histórica parece sintética. Os resultados podem ser otimistas.  \n"
         "A lista indica risco sem explicar o motivo. Converse com cada aluno."
     )
     with st.container(border=True):
-        mostrar_comparacao(alunos, modelo, capacidade, corte)
+        mostrar_comparacao(alunos, capacidade, corte, estimativas)
+    st.caption("O gráfico abaixo mostra todos os alunos elegíveis antes de limitar as vagas.")
     limites = comparar_limites_estudo(alunos, [i / 2 for i in range(1, 13)], corte)
     mostrar_grafico(
         grafico_cobertura_regras(limites),
@@ -202,30 +235,42 @@ def priorizar_apoio(alunos, modelo):
     )
 
 
-def estimar(modelo):
+def estimar(alunos, modelo):
     controles = {
-        "horas_estudo_dia": ("Estudo (h/dia)", 0.0, 12.0, 3.0, 0.5),
-        "saude_mental_nota": ("Saúde mental (1 a 10)", 1, 10, 5, 1),
-        "horas_entretenimento": ("Redes sociais e Netflix (h/dia)", 0.0, 13.0, 4.0, 0.5),
-        "horas_sono": ("Sono (h/dia)", 0.0, 12.0, 7.0, 0.5),
-        "frequencia_exercicio": ("Exercício (vezes por semana)", 0, 6, 3, 1),
-        "frequencia_pct": ("Frequência às aulas (%)", 0, 100, 85, 1),
+        "horas_estudo_dia": ("Estudo (h/dia)", 3.0),
+        "saude_mental_nota": ("Saúde mental (1 a 10)", 5),
+        "horas_entretenimento": ("Redes sociais e Netflix (h/dia)", 4.0),
+        "horas_sono": ("Sono (h/dia)", 7.0),
+        "frequencia_exercicio": ("Exercício (vezes por semana)", 3),
+        "frequencia_pct": ("Frequência às aulas (%)", 85.0),
     }
     destaque = st.container(border=True)
     colunas = st.container(border=True).columns(2, gap="large")
-    habitos = {
-        nome: colunas[i % 2].slider(
-            *controles[nome], key=nome,
-            format="localized" if nome.startswith("horas_") else "%d",
+    habitos = {}
+    for i, nome in enumerate(VARIAVEIS_MODELO):
+        rotulo, padrao = controles[nome]
+        inteiro = isinstance(padrao, int)
+        minimo = round(alunos[nome].min().item(), 1)
+        maximo = round(alunos[nome].max().item(), 1)
+        habitos[nome] = colunas[i % 2].slider(
+            rotulo, minimo, maximo, min(maximo, max(minimo, padrao)), 1 if inteiro else 0.1,
+            key=nome, format="%d" if inteiro else "localized",
             help=("A base não informa a unidade. Assumimos vezes por semana."
                   if nome == "frequencia_exercicio" else None),
         )
-        for i, nome in enumerate(VARIAVEIS_MODELO)
-    }
-    nota = estimar_nota(modelo, habitos)
-    valor, margem = destaque.columns(2)
+    bruta = estimar_nota_bruta(modelo, habitos)
+    nota = max(0.0, min(100.0, bruta))
+    valor, margem = destaque.columns([1, 2])
     valor.metric("Nota estimada (0 a 100)", decimal(nota))
-    margem.metric("Erro médio no teste", f"± {decimal(modelo.mae)} pontos")
+    limite = f"{modelo.erro_p90:.2f}".replace(".", ",")
+    margem.markdown(
+        f"Em **90% dos alunos de teste**, o erro ficou abaixo de **{limite} pontos**."
+    )
+    margem.caption(f"Erro médio no teste de {decimal(modelo.mae)} pontos.")
+    if bruta != nota:
+        destaque.warning(
+            f"A previsão saiu da escala da prova. Limitamos a nota exibida a {nota:.0f}."
+        )
     st.info(
         "O erro individual pode ser maior. A estimativa mostra associações. "
         "Mudar um hábito não garante uma nota melhor."
@@ -256,7 +301,7 @@ geral, apoio, estimativa = st.tabs(["Visão geral", "Priorizar apoio", "Estimar 
 with geral:
     visao_geral(alunos)
 with apoio:
-    priorizar_apoio(alunos, modelo)
+    priorizar_apoio(alunos)
 with estimativa:
-    estimar(modelo)
+    estimar(alunos, modelo)
 

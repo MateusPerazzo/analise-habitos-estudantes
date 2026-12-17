@@ -4,9 +4,11 @@ import numpy as np
 import pandas as pd
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import mean_absolute_error, r2_score
-from sklearn.model_selection import train_test_split
+from sklearn.model_selection import KFold, cross_val_predict, train_test_split
 
 from src.dados import ORDEM_FAIXAS
+
+N_PARTES = 5
 
 VARIAVEIS_MODELO: list[str] = [
     "horas_estudo_dia",
@@ -42,6 +44,14 @@ class ResultadoRegra:
     capacidade: int | None
     cabe_na_capacidade: bool | None
 
+    @property
+    def cobertura_maxima(self) -> float:
+        if not self.total_em_risco:
+            return 0.0
+        if self.capacidade is None:
+            return 1.0
+        return min(1.0, max(0, self.capacidade) / self.total_em_risco)
+
 
 def avaliar_regra(
     df: pd.DataFrame,
@@ -51,9 +61,24 @@ def avaliar_regra(
     nota_corte: float = 60,
     capacidade: int | None = None,
 ) -> ResultadoRegra:
-    """Exige todos os critérios ativos. Sem critérios, ninguém é selecionado."""
+    """Aplica todos os filtros. cabe_na_capacidade considera o grupo antes do limite."""
     selecao = _filtrar_alunos(df, max_horas_estudo, max_saude_mental, min_horas_entretenimento)
-    return _avaliar_selecao(df, selecao, nota_corte, capacidade)
+    elegiveis = int(selecao.sum())
+    if capacidade is not None and elegiveis > capacidade:
+        ordem = _ordem_estudo(df, capacidade, selecao)
+        selecao[:] = False
+        selecao.iloc[ordem] = True
+    return _avaliar_selecao(df, selecao, nota_corte, capacidade, elegiveis=elegiveis)
+
+
+def _ordem_estudo(
+    df: pd.DataFrame, capacidade: int | None, selecao: pd.Series | None = None
+) -> pd.Index:
+    dados = df[["horas_estudo_dia", "id_aluno"]].reset_index(drop=True)
+    if selecao is not None:
+        dados = dados.loc[selecao.to_numpy()]
+    ordem = dados.sort_values(["horas_estudo_dia", "id_aluno"]).index
+    return ordem if capacidade is None else ordem[:max(0, capacidade)]
 
 
 def _filtrar_alunos(
@@ -75,11 +100,14 @@ def _filtrar_alunos(
 
 
 def _avaliar_selecao(
-    df: pd.DataFrame, selecao: pd.Series, nota_corte: float, capacidade: int | None
+    df: pd.DataFrame, selecao: pd.Series, nota_corte: float, capacidade: int | None,
+    *, elegiveis: int | None = None,
 ) -> ResultadoRegra:
     em_risco = df["nota_prova"] < nota_corte
     total = int(em_risco.sum())
     selecionados = int(selecao.sum())
+    if elegiveis is None:
+        elegiveis = selecionados
     alcancados = int((selecao & em_risco).sum())
     return ResultadoRegra(
         selecionados=selecionados,
@@ -90,7 +118,7 @@ def _avaliar_selecao(
         em_risco_fora=total - alcancados,
         nota_media=float(df.loc[selecao, "nota_prova"].mean()) if selecionados else None,
         capacidade=capacidade,
-        cabe_na_capacidade=selecionados <= capacidade if capacidade is not None else None,
+        cabe_na_capacidade=elegiveis <= capacidade if capacidade is not None else None,
     )
 
 
@@ -148,16 +176,17 @@ class ModeloNota:
     mae: float
     mae_base: float
     r2: float
+    erro_p90: float
 
 
 def treinar_modelo(df: pd.DataFrame, semente: int = 42) -> ModeloNota:
-    modelo, _ = _treinar_e_separar_teste(df, semente)
+    modelo, _, _ = _treinar_e_separar_teste(df, semente)
     return modelo
 
 
 def _treinar_e_separar_teste(
     df: pd.DataFrame, semente: int
-) -> tuple[ModeloNota, pd.DataFrame]:
+) -> tuple[ModeloNota, pd.DataFrame, pd.Series]:
     treino, teste = train_test_split(df, test_size=0.2, random_state=semente)
     notas_treino, notas_teste = treino["nota_prova"], teste["nota_prova"]
     modelo = LinearRegression().fit(treino[VARIAVEIS_MODELO], notas_treino)
@@ -169,51 +198,93 @@ def _treinar_e_separar_teste(
         mae=mean_absolute_error(notas_teste, previsoes),
         mae_base=mean_absolute_error(notas_teste, base),
         r2=r2_score(notas_teste, previsoes),
-    ), teste
+        erro_p90=float(np.percentile(np.abs(notas_teste - previsoes), 90)),
+    ), teste, pd.Series(previsoes, index=teste.index)
 
 
-def estimar_nota(modelo: ModeloNota, habitos: dict[str, float]) -> float:
+def estimar_nota_bruta(modelo: ModeloNota, habitos: dict[str, float]) -> float:
     for variavel in modelo.variaveis:
         if variavel not in habitos:
             raise ValueError(f"Falta informar {variavel}")
     entrada = pd.DataFrame([habitos], columns=modelo.variaveis)
-    return float(np.clip(modelo.modelo.predict(entrada)[0], 0, 100))
+    return float(modelo.modelo.predict(entrada)[0])
 
 
-def _ordenar_estimativas(df: pd.DataFrame, modelo: ModeloNota) -> pd.DataFrame:
-    previsoes = modelo.modelo.predict(df[modelo.variaveis]) if not df.empty else []
-    return pd.DataFrame({
-        "estimativa": np.clip(previsoes, 0, 100),
-        "id_aluno": df["id_aluno"].to_numpy(),
-    }).sort_values(["estimativa", "id_aluno"])
+def estimar_nota(modelo: ModeloNota, habitos: dict[str, float]) -> float:
+    return float(np.clip(estimar_nota_bruta(modelo, habitos), 0, 100))
+
+
+def estimativas_cruzadas(df: pd.DataFrame, semente: int = 42) -> pd.Series:
+    """Estima cada nota usando apenas os alunos das outras quatro partes."""
+    partes = KFold(n_splits=N_PARTES, shuffle=True, random_state=semente)
+    previsoes = cross_val_predict(
+        LinearRegression(), df[VARIAVEIS_MODELO], df["nota_prova"], cv=partes
+    )
+    return pd.Series(previsoes, index=df.index).clip(0, 100)
+
+
+def _notas_priorizacao(
+    df: pd.DataFrame, modelo: ModeloNota | None, estimativas: pd.Series | None
+) -> pd.Series:
+    if estimativas is not None:
+        notas = estimativas.reindex(df.index)
+        if notas.isna().any():
+            raise ValueError("Faltam estimativas para alunos da turma.")
+        return notas.clip(0, 100)
+    # Preserva a previsão direta para amostras pequenas ou sem notas observadas.
+    sem_notas = "nota_prova" not in df or df["nota_prova"].isna().all()
+    if modelo is not None and (len(df) < N_PARTES or sem_notas):
+        previsoes = modelo.modelo.predict(df[modelo.variaveis])
+        return pd.Series(previsoes, index=df.index).clip(0, 100)
+    return estimativas_cruzadas(df)
+
+
+def _ordem_estimativas(
+    df: pd.DataFrame, notas: pd.Series, capacidade: int | None
+) -> pd.Index:
+    dados = pd.DataFrame({"estimativa": notas.to_numpy(), "id_aluno": df.id_aluno.to_numpy()})
+    ordem = dados.sort_values(["estimativa", "id_aluno"]).index
+    return ordem if capacidade is None else ordem[:max(0, capacidade)]
+
+
+def priorizar_por_estudo(
+    df: pd.DataFrame, capacidade: int, nota_corte: float = 60
+) -> ResultadoRegra:
+    selecao = pd.Series(False, index=df.index)
+    selecao.iloc[_ordem_estudo(df, capacidade)] = True
+    return _avaliar_selecao(df, selecao, nota_corte, capacidade)
 
 
 def priorizar_por_estimativa(
-    df: pd.DataFrame, modelo: ModeloNota, capacidade: int, nota_corte: float = 60
+    df: pd.DataFrame, modelo: ModeloNota | None, capacidade: int, nota_corte: float = 60,
+    *, estimativas: pd.Series | None = None,
 ) -> ResultadoRegra:
     """Prioriza as menores estimativas e desempata pelo menor identificador."""
     selecao = pd.Series(False, index=df.index)
     if capacidade > 0 and not df.empty:
-        ordem = _ordenar_estimativas(df, modelo)
-        selecao.iloc[ordem.index[:capacidade]] = True
+        notas = _notas_priorizacao(df, modelo, estimativas)
+        selecao.iloc[_ordem_estimativas(df, notas, capacidade)] = True
     return _avaliar_selecao(df, selecao, nota_corte, capacidade)
 
 
 def lista_priorizados(
-    df: pd.DataFrame, modelo: ModeloNota, forma: str, capacidade: int,
-    nota_corte: float = 60, **filtros: float | None,
+    df: pd.DataFrame, modelo: ModeloNota | None, forma: str, capacidade: int | None,
+    nota_corte: float = 60, *, estimativas: pd.Series | None = None, **filtros: float | None,
 ) -> pd.DataFrame:
     """O corte define o risco nos indicadores e não altera a ordem de atendimento."""
-    if forma == "Regra simples":
-        selecao = _filtrar_alunos(df, **filtros).reset_index(drop=True)
-        ordem = _ordenar_estimativas(df, modelo).loc[selecao] if selecao.any() else None
+    notas = pd.Series(dtype=float)
+    if forma in ("Regra simples", "Menos horas de estudo primeiro"):
+        selecao = _filtrar_alunos(df, **filtros) if forma == "Regra simples" else None
+        indices = _ordem_estudo(df, capacidade, selecao)
+        if len(indices):
+            notas = _notas_priorizacao(df, modelo, estimativas)
     elif forma == "Ordem pela nota estimada":
-        ordem = _ordenar_estimativas(df, modelo).head(capacidade) if capacidade > 0 else None
+        indices = pd.RangeIndex(0)
+        if not df.empty and (capacidade is None or capacidade > 0):
+            notas = _notas_priorizacao(df, modelo, estimativas)
+            indices = _ordem_estimativas(df, notas, capacidade)
     else:
         raise ValueError(f"Forma de priorização desconhecida: {forma}")
-
-    if ordem is None:
-        ordem = _ordenar_estimativas(df.iloc[:0], modelo)
 
     colunas = {
         "id_aluno": "Código do aluno",
@@ -223,19 +294,18 @@ def lista_priorizados(
         "horas_sono": "Sono (h/dia)",
         "frequencia_pct": "Frequência às aulas (%)",
     }
-    lista = df[list(colunas)].iloc[ordem.index].reset_index(drop=True).rename(columns=colunas)
+    lista = df[list(colunas)].iloc[indices].reset_index(drop=True).rename(columns=colunas)
     lista.insert(0, "Posição", lista.index + 1)
-    lista.insert(2, "Nota estimada", ordem["estimativa"].to_numpy().round(1))
-    if forma == "Regra simples":
-        lista["Dentro das vagas"] = np.where(lista["Posição"] <= capacidade, "Sim", "Não")
+    lista.insert(2, "Nota estimada", notas.iloc[indices].to_numpy().round(1))
     return lista
 
 
 def _comparar_priorizacoes(
-    df: pd.DataFrame, modelo: ModeloNota, capacidade: int, nota_corte: float
+    df: pd.DataFrame, estimativas: pd.Series, capacidade: int, nota_corte: float
 ) -> pd.DataFrame:
     regra = avaliar_regra(df, max_horas_estudo=2, nota_corte=nota_corte, capacidade=capacidade)
-    ordem = priorizar_por_estimativa(df, modelo, capacidade, nota_corte)
+    ordem = priorizar_por_estimativa(df, None, capacidade, nota_corte, estimativas=estimativas)
+    estudo = priorizar_por_estudo(df, capacidade, nota_corte)
     return pd.DataFrame([
         {
             "forma": forma,
@@ -243,29 +313,46 @@ def _comparar_priorizacoes(
             "em_risco_selecionados": resultado.em_risco_selecionados,
             "acerto": resultado.acerto,
             "cobertura": resultado.cobertura,
+            "cobertura_maxima": resultado.cobertura_maxima,
             "vagas_sem_uso": max(0, capacidade - resultado.selecionados),
         }
-        for forma, resultado in [("Menos de 2 h de estudo", regra), ("Nota estimada", ordem)]
+        for forma, resultado in [
+            ("Menos de 2 h de estudo", regra),
+            ("Nota estimada", ordem),
+            ("Menos horas de estudo primeiro", estudo),
+        ]
     ])
 
 
 def comparar_priorizacoes(
     df: pd.DataFrame, capacidade: int = 150, nota_corte: float = 60, semente: int = 42,
-    *, modelo: ModeloNota | None = None,
+    *, modelo: ModeloNota | None = None, estimativas: pd.Series | None = None,
 ) -> pd.DataFrame:
-    """Compara as duas formas na base completa, incluindo os alunos do treino."""
-    if modelo is None:
-        modelo = treinar_modelo(df, semente)
-    return _comparar_priorizacoes(df, modelo, capacidade, nota_corte)
+    """Usa previsões cruzadas. O argumento modelo permanece só por compatibilidade."""
+    if estimativas is None:
+        estimativas = estimativas_cruzadas(df, semente)
+    return _comparar_priorizacoes(df, estimativas, capacidade, nota_corte)
 
 
 def comparar_priorizacoes_teste(
-    df: pd.DataFrame, capacidade: int = 150, nota_corte: float = 60, semente: int = 42
+    df: pd.DataFrame, capacidade: int | None = None, nota_corte: float = 60, semente: int = 42
 ) -> pd.DataFrame:
-    """Compara apenas no teste e arredonda as vagas proporcionais para baixo."""
-    modelo, teste = _treinar_e_separar_teste(df, semente)
-    vagas = capacidade * len(teste) // len(df)
-    return _comparar_priorizacoes(teste, modelo, vagas, nota_corte)
+    """Reserva 15% do teste ou aplica a proporção de vagas da turma, sem arredondar para cima."""
+    _, teste, estimativas = _treinar_e_separar_teste(df, semente)
+    vagas = len(teste) * 15 // 100 if capacidade is None else capacidade * len(teste) // len(df)
+    return _comparar_priorizacoes(teste, estimativas, vagas, nota_corte)
+
+
+def comparar_divisoes(df: pd.DataFrame, n_divisoes: int = 200) -> pd.DataFrame:
+    """Resume quantos alunos em risco cada forma alcança nos testes das divisões 80/20."""
+    resultados = pd.concat(
+        comparar_priorizacoes_teste(df, semente=i) for i in range(n_divisoes)
+    )
+    return (
+        resultados.groupby("forma", sort=False)["em_risco_selecionados"]
+        .agg(media="mean", minimo="min", maximo="max")
+        .reset_index()
+    )
 
 
 def intervalo_diferenca_medias(

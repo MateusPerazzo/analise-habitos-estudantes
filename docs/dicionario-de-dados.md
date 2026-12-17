@@ -21,6 +21,8 @@
 | `extracurricular_participation` | `participa_extracurricular` | booleano | Yes, No | Yes/No → verdadeiro/falso |
 | `exam_score` | `nota_prova` | decimal | 18,4 a 100 | teste 0–100; 48 alunos no teto de 100 |
 
+Na escolaridade dos pais, `None` pode significar "nenhuma escolaridade" ou "não informado". Mantivemos os 91 casos como categoria separada para não presumir nenhum dos dois sentidos. "Não informado" é apenas o rótulo da categoria. A variável fica fora da seleção para tutoria e da estimativa de nota.
+
 ## Variáveis derivadas (camada analítica)
 
 | Nome | Regra |
