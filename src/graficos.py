@@ -4,7 +4,7 @@ import pandas as pd
 import plotly.graph_objects as go
 
 from src.dados import ORDEM_FAIXAS
-from src.metricas import correlacoes_com_nota, medias_por_grupo
+from src.metricas import correlacoes_com_nota, diferenca_entretenimento, medias_por_grupo
 
 COR_DESTAQUE = "#4F46E5"
 COR_NEUTRA = "#9CA3AF"
@@ -36,7 +36,10 @@ def _figura(titulo, x, y, legenda=False):
     fig = go.Figure()
     fig.update_layout(
         template="plotly_white", separators=",.",
-        title=dict(text=titulo, font_size=16, x=0.02, xanchor="left", y=0.98, yanchor="top"),
+        title=dict(
+            text=titulo, font_size=16, x=0.02, xanchor="left",
+            y=0.95 if "<br>" in titulo else 0.98, yanchor="top",
+        ),
         margin=dict(l=12, r=16, t=104 if legenda else 78, b=12),
         xaxis=dict(title=x, automargin=True),
         yaxis=dict(title=y, automargin=True),
@@ -86,11 +89,10 @@ def _mapa(fig, matriz, escala, minimo, maximo, casas):
 def grafico_mapa_correlacao(df: pd.DataFrame) -> go.Figure:
     ordem = correlacoes_com_nota(df)["variavel"].tolist()
     matriz = df[ordem + ["nota_prova"]].corr().rename(index=ROTULOS, columns=ROTULOS)
-    eixo = "Correlação de Pearson (−1 a 1)"
-    titulo = f"{ROTULOS[ordem[0]]} tem a ligação<br>mais forte com a nota"
+    titulo = f"{ROTULOS[ordem[0]]} tem a ligação mais forte com a nota"
     if matriz["Nota"].iloc[:-1].isna().all():
-        titulo = "Sem variação suficiente<br>para comparar com a nota"
-    fig = _figura(titulo, eixo, eixo)
+        titulo = "Sem variação suficiente para comparar com a nota"
+    fig = _figura(f"{titulo}<br>Correlação de Pearson (−1 a 1)", None, None)
     fig.update_layout(height=560)
     return _mapa(fig, matriz, [COR_NEUTRA, "white", COR_DESTAQUE], -1, 1, 2)
 
@@ -115,13 +117,25 @@ def grafico_estudo_nota(df: pd.DataFrame) -> go.Figure:
 
 def grafico_boxplot_faixas(df: pd.DataFrame, coluna_faixa: str) -> go.Figure:
     resumo = medias_por_grupo(df, coluna_faixa)
-    maior = resumo.loc[resumo.nota_media.idxmax()]
-    fig = _figura(f"Maior média na faixa<br>{maior.grupo}", EIXOS[coluna_faixa], NOTA)
+    maiores = resumo.loc[resumo.nota_media == resumo.nota_media.max(), "grupo"].tolist()
+    titulo = f"Maior média na faixa<br>{maiores[0]}"
+    if len(maiores) > 1:
+        titulo = f"Empate na maior média<br>{', '.join(maiores[:-1])} e {maiores[-1]}"
+    if coluna_faixa == "faixa_entretenimento" and {"< 3 h", "6 h ou mais"}.issubset(resumo.grupo):
+        diferenca = round(diferenca_entretenimento(df), 1)
+        if pd.notna(diferenca) and diferenca != 0:
+            sentido = "maior" if diferenca > 0 else "menor"
+            pontos = f"{abs(diferenca):.1f}".replace(".", ",")
+            titulo = (
+                "Quem soma menos de 3 h de redes sociais e Netflix<br>"
+                f"tem nota média {pontos} pontos {sentido} que quem soma 6 h ou mais"
+            )
+    fig = _figura(titulo, EIXOS[coluna_faixa], NOTA)
     for faixa in resumo.itertuples():
         fig.add_box(
             y=df.loc[df[coluna_faixa] == faixa.grupo, "nota_prova"],
             name=f"{faixa.grupo} (n={faixa.alunos})",
-            marker_color=COR_DESTAQUE if faixa.grupo == maior.grupo else COR_NEUTRA,
+            marker_color=COR_DESTAQUE if faixa.grupo in maiores else COR_NEUTRA,
             boxmean=True, hovertemplate="%{y:.2f} pontos<extra></extra>",
         )
     return fig.update_xaxes(tickangle=-45)

@@ -52,6 +52,16 @@ def avaliar_regra(
     capacidade: int | None = None,
 ) -> ResultadoRegra:
     """Exige todos os critérios ativos. Sem critérios, ninguém é selecionado."""
+    selecao = _filtrar_alunos(df, max_horas_estudo, max_saude_mental, min_horas_entretenimento)
+    return _avaliar_selecao(df, selecao, nota_corte, capacidade)
+
+
+def _filtrar_alunos(
+    df: pd.DataFrame,
+    max_horas_estudo: float | None = None,
+    max_saude_mental: int | None = None,
+    min_horas_entretenimento: float | None = None,
+) -> pd.Series:
     filtros = (max_horas_estudo, max_saude_mental, min_horas_entretenimento)
     selecao = pd.Series(any(f is not None for f in filtros), index=df.index)
     if max_horas_estudo is not None:
@@ -61,7 +71,7 @@ def avaliar_regra(
     if min_horas_entretenimento is not None:
         selecao &= df["horas_entretenimento"] >= min_horas_entretenimento
 
-    return _avaliar_selecao(df, selecao, nota_corte, capacidade)
+    return selecao
 
 
 def _avaliar_selecao(
@@ -170,19 +180,55 @@ def estimar_nota(modelo: ModeloNota, habitos: dict[str, float]) -> float:
     return float(np.clip(modelo.modelo.predict(entrada)[0], 0, 100))
 
 
+def _ordenar_estimativas(df: pd.DataFrame, modelo: ModeloNota) -> pd.DataFrame:
+    previsoes = modelo.modelo.predict(df[modelo.variaveis]) if not df.empty else []
+    return pd.DataFrame({
+        "estimativa": np.clip(previsoes, 0, 100),
+        "id_aluno": df["id_aluno"].to_numpy(),
+    }).sort_values(["estimativa", "id_aluno"])
+
+
 def priorizar_por_estimativa(
     df: pd.DataFrame, modelo: ModeloNota, capacidade: int, nota_corte: float = 60
 ) -> ResultadoRegra:
     """Prioriza as menores estimativas e desempata pelo menor identificador."""
     selecao = pd.Series(False, index=df.index)
     if capacidade > 0 and not df.empty:
-        previsoes = modelo.modelo.predict(df[modelo.variaveis])
-        ordem = pd.DataFrame({
-            "estimativa": np.clip(previsoes, 0, 100),
-            "id_aluno": df["id_aluno"].to_numpy(),
-        }).sort_values(["estimativa", "id_aluno"])
+        ordem = _ordenar_estimativas(df, modelo)
         selecao.iloc[ordem.index[:capacidade]] = True
     return _avaliar_selecao(df, selecao, nota_corte, capacidade)
+
+
+def lista_priorizados(
+    df: pd.DataFrame, modelo: ModeloNota, forma: str, capacidade: int,
+    nota_corte: float = 60, **filtros: float | None,
+) -> pd.DataFrame:
+    """O corte define o risco nos indicadores e não altera a ordem de atendimento."""
+    if forma == "Regra simples":
+        selecao = _filtrar_alunos(df, **filtros).reset_index(drop=True)
+        ordem = _ordenar_estimativas(df, modelo).loc[selecao] if selecao.any() else None
+    elif forma == "Ordem pela nota estimada":
+        ordem = _ordenar_estimativas(df, modelo).head(capacidade) if capacidade > 0 else None
+    else:
+        raise ValueError(f"Forma de priorização desconhecida: {forma}")
+
+    if ordem is None:
+        ordem = _ordenar_estimativas(df.iloc[:0], modelo)
+
+    colunas = {
+        "id_aluno": "Código do aluno",
+        "horas_estudo_dia": "Estudo (h/dia)",
+        "saude_mental_nota": "Saúde mental",
+        "horas_entretenimento": "Entretenimento (h/dia)",
+        "horas_sono": "Sono (h/dia)",
+        "frequencia_pct": "Frequência às aulas (%)",
+    }
+    lista = df[list(colunas)].iloc[ordem.index].reset_index(drop=True).rename(columns=colunas)
+    lista.insert(0, "Posição", lista.index + 1)
+    lista.insert(2, "Nota estimada", ordem["estimativa"].to_numpy().round(1))
+    if forma == "Regra simples":
+        lista["Dentro das vagas"] = np.where(lista["Posição"] <= capacidade, "Sim", "Não")
+    return lista
 
 
 def _comparar_priorizacoes(
@@ -204,10 +250,13 @@ def _comparar_priorizacoes(
 
 
 def comparar_priorizacoes(
-    df: pd.DataFrame, capacidade: int = 150, nota_corte: float = 60, semente: int = 42
+    df: pd.DataFrame, capacidade: int = 150, nota_corte: float = 60, semente: int = 42,
+    *, modelo: ModeloNota | None = None,
 ) -> pd.DataFrame:
     """Compara as duas formas na base completa, incluindo os alunos do treino."""
-    return _comparar_priorizacoes(df, treinar_modelo(df, semente), capacidade, nota_corte)
+    if modelo is None:
+        modelo = treinar_modelo(df, semente)
+    return _comparar_priorizacoes(df, modelo, capacidade, nota_corte)
 
 
 def comparar_priorizacoes_teste(

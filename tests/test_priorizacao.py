@@ -24,6 +24,18 @@ def test_comparacao(alunos, funcao, total, elegiveis, acertos, vagas):
     pd.testing.assert_frame_equal(alunos, original)
 
 
+def test_comparacao_reutiliza_modelo(alunos, monkeypatch):
+    esperada = metricas.comparar_priorizacoes(alunos)
+    modelo = metricas.treinar_modelo(alunos)
+
+    def impedir_treino(*args, **kwargs):
+        pytest.fail("A comparação treinou outro modelo.")
+
+    monkeypatch.setattr(metricas, "treinar_modelo", impedir_treino)
+    tabela = metricas.comparar_priorizacoes(alunos, modelo=modelo)
+    pd.testing.assert_frame_equal(tabela, esperada)
+
+
 def test_regra_sem_truncar(alunos):
     tabela = metricas.comparar_priorizacoes(alunos, capacidade=0)
     assert tabela.selecionados.tolist() == [133, 0]
