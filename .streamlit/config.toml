@@ -1,6 +1,24 @@
 [theme]
 base = "light"
-primaryColor = "#4F46E5"
+primaryColor = "#505F96"
+backgroundColor = "#F4F6F8"
+secondaryBackgroundColor = "#E9EEF5"
+textColor = "#1E293B"
+borderColor = "#E2E8F0"
+baseRadius = "0.75rem"
+buttonRadius = "0.5rem"
+font = "system-ui, Segoe UI, sans-serif"
+headingFontSizes = ["1.75rem", "1.25rem", "1.125rem"]
+headingFontWeights = 600
+metricValueFontSize = "1.625rem"
+metricValueFontWeight = 500
+dataframeBorderColor = "#E1E6EF"
+dataframeHeaderBackgroundColor = "#EDF1F7"
+dataframeHeaderTextColor = "#374760"
+blueBackgroundColor = "#E9EEF8"
+blueTextColor = "#35456F"
+yellowBackgroundColor = "#FFF4D9"
+yellowTextColor = "#704A12"
 
 [browser]
 gatherUsageStats = false

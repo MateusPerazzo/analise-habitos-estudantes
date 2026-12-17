@@ -23,9 +23,8 @@ def test_introducao_apos_titulo():
     assert app.main[0].type == "title"
     assert app.main[1].type == "markdown"
     assert app.main[1].value == (
-        "Com poucas vagas de tutoria, a coordenação da escola ou faculdade precisa decidir "
-        "quem recebe apoio primeiro. Compare a proporção de alunos em risco que cada forma "
-        "de seleção alcança."
+        "A coordenação da escola ou faculdade tem poucas vagas de tutoria.  \n"
+        "Veja quem priorizar e qual parcela dos alunos em risco cada opção alcança."
     )
 
 
@@ -98,14 +97,16 @@ def test_troca_de_forma_e_capacidade_zero():
     app.radio[0].set_value("Ordem pela nota estimada").run()
     assert not app.exception
     assert [m.label for m in app.tabs[1].metric] == [m.label for m in apoio.metric]
-    assert [m.label for m in apoio.metric] == [
-        "Selecionados", "Acerto", "Cobertura", "Risco fora da lista", "Cabe nas vagas?"
-    ]
-    assert [m.value for m in app.tabs[1].metric] == ["150", "100,0%", "53,6%", "130", "Sim"]
+    assert [m.label for m in apoio.metric] == ["Selecionados", "Acerto", "Cabe nas vagas?"]
+    assert [m.value for m in app.tabs[1].metric] == ["150", "100,0%", "Sim"]
+    assert "150 de 280 alunos em risco (53,6%)" in app.tabs[1].subheader[0].value
+    assert "130 fora da lista" in app.tabs[1].subheader[0].value
     assert len(app.tabs[1].table) == 1
     app.slider(key="capacidade").set_value(0).run()
     assert not app.exception
-    assert [m.value for m in app.tabs[1].metric] == ["0", "0,0%", "0,0%", "280", "Sim"]
+    assert [m.value for m in app.tabs[1].metric] == ["0", "0,0%", "Sim"]
+    assert "0 de 280 alunos em risco (0,0%)" in app.tabs[1].subheader[0].value
+    assert "280 fora da lista" in app.tabs[1].subheader[0].value
 
 
 def test_filtro_sem_selecionados():
