@@ -1,6 +1,11 @@
 import pytest
 
-from src.dados import conectar
+from src.dados import carregar_alunos, conectar
+
+
+@pytest.fixture
+def alunos(con_real):
+    return carregar_alunos(con_real)
 
 
 @pytest.fixture
